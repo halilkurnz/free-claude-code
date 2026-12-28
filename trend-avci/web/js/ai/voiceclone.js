@@ -15,7 +15,7 @@ export const READING_TEXT = 'Bir, iki, üç, dört, beş, altı, yedi, sekiz, do
   + 'Merhaba! Bugün size çok ilginç bir şey anlatacağım. Hiç düşündünüz mü, gökyüzü neden mavi görünür? '
   + 'Cevabı duyunca şaşıracaksınız. Hadi gelin, birlikte bakalım. Beğendiyseniz takip etmeyi unutmayın.';
 
-export const MIN_SAMPLE = 8;
+export const MIN_SAMPLE = 10; // Google en az 10 saniye temiz konuşma ister
 export const MAX_SAMPLE = 30;
 
 const MODEL = 'gemini-3.8-flash-tts';
@@ -23,6 +23,8 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 const KEY_LIFE = 6 * 86400000; // anahtar 7 gün geçerli; bir gün önce yenile
 
 export const myVoice = () => state.voice || {};
+// Kayıt değişince eski ses önbelleği kullanılmasın.
+export const myVoiceStamp = () => `${myVoice().sample?.length || 0}|${myVoice().sample?.slice(-60) || ''}`;
 export const hasRecordings = () => Boolean(myVoice().sample && myVoice().consent);
 
 // Kaydı 24 kHz mono WAV'a çevirip saklanacak hale getirir.
@@ -33,7 +35,17 @@ export async function prepareRecording(blob, { max = MAX_SAMPLE } = {}) {
   const from = Math.max(0, spans[0].start - 0.2);
   const to = Math.min(samples.length / VOICE_RATE, spans[spans.length - 1].end + 0.3, from + max);
   samples = samples.slice(Math.round(from * VOICE_RATE), Math.round(to * VOICE_RATE));
-  const speaking = spans.reduce((s, x) => s + x.end - x.start, 0);
+  // Kısık kayıt yükseltilir, patlayan kayıt geri çevrilir.
+  let peak = 0;
+  let clipped = 0;
+  for (const x of samples) {
+    peak = Math.max(peak, Math.abs(x));
+    if (Math.abs(x) > 0.995) clipped += 1;
+  }
+  if (clipped > samples.length * 0.002) throw new Error('Ses patlamış. Mikrofondan biraz uzaklaş ve yeniden kaydet.');
+  if (peak < 0.02) throw new Error('Ses çok kısık. Mikrofona yaklaş ya da Windows’tan mikrofon düzeyini yükselt.');
+  samples = samples.map((x) => (x / peak) * 0.89);
+  const speaking = speechSpans(samples, VOICE_RATE).reduce((s, x) => s + x.end - x.start, 0);
   return { base64: bytesToBase64(wavBytes(samples, VOICE_RATE)), seconds: samples.length / VOICE_RATE, speaking, samples };
 }
 
@@ -100,7 +112,11 @@ export async function createKey() {
   } catch (err) {
     const rate = rateLimitFrom(err);
     if (rate) throw rate;
-    if (err instanceof HttpError && err.status === 400) {
+    if (err instanceof HttpError && /synthetic|provenance|watermark/i.test(err.body)) {
+      throw new Error('Google bu kaydı yapay ses sandı. Kaydı başka bir programdan geçirmeden, doğrudan mikrofonla yeniden yap.');
+    }
+    if (err instanceof HttpError && err.status === 403) throw new Error('Gemini anahtarının ses kopyalamaya izni yok ya da bu özellik bölgende kapalı.');
+    if (err instanceof HttpError && [400, 500].includes(err.status)) {
       throw new Error(`Google ses kaydını kabul etmedi. Onay cümlesini aynen ve temiz bir ortamda yeniden kaydet. (${err.message})`);
     }
     throw err;

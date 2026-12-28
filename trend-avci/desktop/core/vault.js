@@ -11,8 +11,10 @@ const MAGIC = Buffer.from('TAD1');
 const AAD = Buffer.from('trend-avci/data/v1');
 const MIN_PASSWORD = 8;
 const MAX_VALUE = 8 * 1024 * 1024;
-const DATA_KEYS = new Set(['settings', 'library', 'auto', 'usage', 'notes', 'voice']);
-const SECRET_NAMES = new Set(['youtube', 'speech', 'gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'pexels', 'pixabay', 'elevenlabs', 'googletts', 'custom']);
+const DATA_KEYS = new Set(['settings', 'library', 'auto', 'usage', 'notes', 'voice', 'music']);
+const SECRET_NAMES = new Set(['youtube', 'speech', 'gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'pexels', 'pixabay', 'elevenlabs', 'googletts', 'cartesia', 'azure', 'pollinations', 'custom']);
+// Kullanıcının eklediği ajanların anahtarları; her biri kendi adresine bağlıdır.
+const AGENT_SECRET = /^agent-[a-z0-9]{4,12}$/;
 const FREE_TRIES = 5;
 
 class VaultError extends Error {
@@ -50,7 +52,7 @@ function writeAtomic(file, buf) {
 }
 
 function emptyState() {
-  return { values: {}, secrets: {}, hosts: [] };
+  return { values: {}, secrets: {}, hosts: [], output: '', oldOutputs: [] };
 }
 
 class Vault {
@@ -65,6 +67,7 @@ class Vault {
     this.headerFile = path.join(dir, 'vault.bin');
     this.dataFile = path.join(dir, 'data.bin');
     this.lockFile = path.join(dir, 'attempts.json');
+    this.autoFile = path.join(dir, 'auto.bin');
   }
 
   // Parola denemeleri sıraya girer; aynı anda birden fazla deneme sayacı atlatamaz.
@@ -75,7 +78,66 @@ class Vault {
   }
 
   exists() {
-    return fs.existsSync(this.headerFile);
+    return fs.existsSync(this.headerFile) || this.passwordless();
+  }
+
+  // Parolasız açılış: veri anahtarı yalnızca bu Windows hesabının açabildiği biçimde (DPAPI) saklanır.
+  passwordless() {
+    return fs.existsSync(this.autoFile);
+  }
+
+  writeAuto(dataKey) {
+    if (!this.protector) throw new VaultError('NO_PROTECTOR', 'Bu cihazda parolasız açılış güvenle yapılamıyor.');
+    writeAtomic(this.autoFile, Buffer.concat([Buffer.from('A'), this.protector.protect(dataKey)]));
+  }
+
+  // Program açılırken: parola gerekmiyorsa kasayı açar, ilk açılışta parolasız kasa oluşturur.
+  start() {
+    return this.serial(async () => {
+      if (this.key) return this.status();
+      if (this.passwordless()) {
+        let dataKey;
+        try {
+          if (!this.protector) throw new Error('koruma yok');
+          dataKey = this.protector.unprotect(fs.readFileSync(this.autoFile).subarray(1));
+          if (dataKey.length !== 32) throw new Error('boy');
+        } catch {
+          throw new VaultError('WRONG_DEVICE', 'Kayıtlı veriler bu Windows hesabıyla açılamadı.');
+        }
+        this.load(dataKey);
+      } else if (this.protector && !this.exists()) {
+        const dataKey = crypto.randomBytes(32);
+        this.writeAuto(dataKey);
+        this.key = dataKey;
+        this.state = emptyState();
+        this.persist();
+      }
+      return this.status();
+    });
+  }
+
+  // Parolayı kaldırır. Kasa açıkken ve parola bir kez doğrulandıktan sonra çağrılır.
+  removePassword(password) {
+    return this.serial(async () => {
+      this.requireUnlocked();
+      if (this.passwordless()) return this.status();
+      const k = await this.guarded(password);
+      this.writeAuto(k);
+      k.fill(0);
+      fs.rmSync(this.headerFile, { force: true });
+      return this.status();
+    });
+  }
+
+  setPassword(password) {
+    return this.serial(async () => {
+      this.requireUnlocked();
+      if (!this.passwordless()) throw new VaultError('EXISTS', 'Parola zaten belirlenmiş.');
+      this.checkNewPassword(password);
+      await this.writeHeader(password, this.key);
+      fs.rmSync(this.autoFile, { force: true });
+      return this.status();
+    });
   }
 
   attempts() {
@@ -92,6 +154,8 @@ class Vault {
     return {
       exists: this.exists(),
       unlocked: this.key !== null,
+      passwordless: this.passwordless(),
+      canSkipPassword: Boolean(this.protector),
       failedAttempts: a.failed,
       lockedUntil: a.until > this.now() ? a.until : 0,
     };
@@ -188,22 +252,26 @@ class Vault {
     });
   }
 
+  load(dataKey) {
+    let state = emptyState();
+    if (fs.existsSync(this.dataFile)) {
+      const raw = fs.readFileSync(this.dataFile);
+      if (!raw.subarray(0, 4).equals(MAGIC)) throw new VaultError('CORRUPT', 'Veri dosyası bozulmuş.');
+      try {
+        const plain = open(dataKey, raw.subarray(4, 16), raw.subarray(16, 32), raw.subarray(32), AAD);
+        state = { ...emptyState(), ...JSON.parse(plain.toString('utf8')) };
+      } catch {
+        throw new VaultError('CORRUPT', 'Veri dosyası değiştirilmiş veya bozulmuş.');
+      }
+    }
+    this.key = dataKey;
+    this.state = state;
+  }
+
   unlock(password) {
     return this.serial(async () => {
       const dataKey = await this.guarded(password);
-      let state = emptyState();
-      if (fs.existsSync(this.dataFile)) {
-        const raw = fs.readFileSync(this.dataFile);
-        if (!raw.subarray(0, 4).equals(MAGIC)) throw new VaultError('CORRUPT', 'Veri dosyası bozulmuş.');
-        try {
-          const plain = open(dataKey, raw.subarray(4, 16), raw.subarray(16, 32), raw.subarray(32), AAD);
-          state = { ...emptyState(), ...JSON.parse(plain.toString('utf8')) };
-        } catch {
-          throw new VaultError('CORRUPT', 'Veri dosyası değiştirilmiş veya bozulmuş.');
-        }
-      }
-      this.key = dataKey;
-      this.state = state;
+      this.load(dataKey);
       return this.status();
     });
   }
@@ -235,7 +303,7 @@ class Vault {
 
   reset() {
     this.lock();
-    for (const f of [this.headerFile, this.dataFile, this.lockFile]) fs.rmSync(f, { force: true });
+    for (const f of [this.headerFile, this.autoFile, this.dataFile, this.lockFile]) fs.rmSync(f, { force: true });
     return this.status();
   }
 
@@ -261,7 +329,7 @@ class Vault {
 
   setSecret(name, value, origin = null) {
     this.requireUnlocked();
-    if (!SECRET_NAMES.has(name)) throw new VaultError('BAD_KEY', 'Bilinmeyen anahtar adı.');
+    if (!SECRET_NAMES.has(name) && !AGENT_SECRET.test(name)) throw new VaultError('BAD_KEY', 'Bilinmeyen anahtar adı.');
     if (typeof value !== 'string' || value.length < 4 || value.length > 500 || /[\r\n\0]/.test(value)) {
       throw new VaultError('BAD_SECRET', 'Anahtar geçersiz görünüyor.');
     }
@@ -284,6 +352,22 @@ class Vault {
   secret(name) {
     this.requireUnlocked();
     return Object.hasOwn(this.state.secrets, name) ? this.state.secrets[name] : null;
+  }
+
+  // Kayıt klasörü arayüzden değiştirilemez; yalnızca Windows'un klasör penceresinden seçilir.
+  output() {
+    this.requireUnlocked();
+    return { dir: this.state.output || '', old: [...(this.state.oldOutputs || [])] };
+  }
+
+  setOutput(dir, previous) {
+    this.requireUnlocked();
+    const old = new Set(this.state.oldOutputs || []);
+    if (previous) old.add(previous);
+    old.delete(dir);
+    this.state.output = dir;
+    this.state.oldOutputs = [...old].slice(-20);
+    this.persist();
   }
 
   hosts() {
@@ -309,4 +393,4 @@ class Vault {
   }
 }
 
-module.exports = { Vault, VaultError, MIN_PASSWORD };
+module.exports = { Vault, VaultError, MIN_PASSWORD, AGENT_SECRET };

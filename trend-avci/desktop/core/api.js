@@ -1,6 +1,7 @@
 'use strict';
 // Arayüzün çağırabileceği işlemlerin tam listesi. Listede olmayan hiçbir şey çalışmaz.
 const { approvableOrigin, parseUrl } = require('./netguard');
+const { AGENT_SECRET } = require('./vault');
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const str = (v, max = 2000) => {
@@ -9,11 +10,27 @@ const str = (v, max = 2000) => {
 };
 
 function createApi({ vault, netguard, tts, files, ui, info }) {
+  // Kasa açılınca kullanıcının seçtiği kayıt klasörü geçerli olur.
+  const opened = (status) => {
+    if (status.unlocked) {
+      const { dir, old } = vault.output();
+      files.setDir(dir, old);
+    }
+    return status;
+  };
+  const moveOutput = (dir) => {
+    vault.setOutput(dir, files.dir === dir ? '' : files.dir);
+    const next = vault.output();
+    files.setDir(next.dir, next.old);
+    return { dir: files.dir, isDefault: files.dir === files.defaultDir };
+  };
+
   const open = {
     'app.info': () => info(),
     'vault.status': () => vault.status(),
+    'vault.start': async () => opened(await vault.start()),
     'vault.create': (p) => vault.create(str(p.password, 200)),
-    'vault.unlock': (p) => vault.unlock(str(p.password, 200)),
+    'vault.unlock': async (p) => opened(await vault.unlock(str(p.password, 200))),
     'vault.lock': () => vault.lock(),
     'vault.reset': async () => {
       const ok = await ui.confirm('Tüm veriler silinsin mi?', 'Parola, API anahtarları, ayarlar ve kayıtlar kalıcı olarak silinir. Ürettiğin video dosyaları silinmez.');
@@ -24,12 +41,26 @@ function createApi({ vault, netguard, tts, files, ui, info }) {
   const locked = {
     'vault.verify': (p) => vault.verify(str(p.password, 200)),
     'vault.changePassword': (p) => vault.changePassword(str(p.oldPassword, 200), str(p.newPassword, 200)),
+    'vault.removePassword': (p) => vault.removePassword(str(p.password, 200)),
+    'vault.setPassword': (p) => vault.setPassword(str(p.password, 200)),
+    'output.get': () => ({ dir: files.dir, isDefault: files.dir === files.defaultDir }),
+    'output.choose': async () => {
+      const dir = await ui.chooseFolder(files.dir);
+      if (!dir) return { dir: files.dir, isDefault: files.dir === files.defaultDir };
+      try {
+        files.constructor.checkWritable(dir);
+      } catch {
+        throw fail('NOT_WRITABLE', 'Bu klasöre dosya yazılamıyor. Başka bir klasör seç.');
+      }
+      return moveOutput(dir);
+    },
+    'output.reset': () => moveOutput(''),
     'data.get': (p) => ({ value: vault.get(str(p.key, 40)) }),
     'data.set': (p) => { vault.set(str(p.key, 40), p.value); return { ok: true }; },
     'secret.set': (p) => {
       const name = str(p.name, 40);
       let origin = null;
-      if (name === 'custom') {
+      if (name === 'custom' || AGENT_SECRET.test(name)) {
         origin = parseUrl(str(p.url, 500)).origin;
         if (!vault.hosts().includes(origin)) throw fail('NOT_ALLOWED', 'Önce bu sunucu adresini onayla.');
       }
@@ -56,15 +87,31 @@ function createApi({ vault, netguard, tts, files, ui, info }) {
       const wav = await tts.synthesize({ text: str(p.text, 6000), voice: str(p.voice || '', 300), rate: p.rate, pitch: p.pitch });
       return { base64: wav.toString('base64') };
     },
-    'file.start': (p) => files.start(str(p.name, 300)),
+    'file.start': (p) => files.start(str(p.name, 300), str(p.folder || '', 60)),
+    'file.folder': (p) => files.folder(str(p.name, 300)),
+    'file.dropFolder': (p) => files.dropFolder(str(p.id, 60)),
     'file.append': (p) => files.append(str(p.id, 60), p.base64),
     'file.write': (p) => files.write(str(p.id, 60), p.base64, p.position),
     'file.finish': (p) => files.finish(str(p.id, 60)),
     'file.abort': (p) => files.abort(str(p.id, 60)),
     'file.reveal': (p) => {
       const target = str(p.path, 1000);
-      if (!files.saved.has(target)) return ui.openFolder(files.dir);
+      if (!files.owns(target)) return ui.openFolder(files.dir);
       return ui.reveal(target);
+    },
+    'file.exists': (p) => ({ exists: files.owns(str(p.path, 1000)) }),
+    'file.play': (p) => {
+      const target = str(p.path, 1000);
+      if (!files.owns(target) || !/\.(mp4|wav)$/i.test(target)) throw fail('NO_FILE', 'Dosya bulunamadı. Taşınmış ya da silinmiş olabilir.');
+      return ui.openFile(target);
+    },
+    // Silme her zaman kullanıcıya sorulur ve dosyalar Geri Dönüşüm Kutusu'na gider.
+    'file.trash': async (p) => {
+      const target = str(p.path, 1000);
+      if (!files.owns(target)) throw fail('NO_FILE', 'Dosya bulunamadı. Taşınmış ya da silinmiş olabilir.');
+      const ok = await ui.confirm('Bu üretim Geri Dönüşüm Kutusu’na taşınsın mı?', target);
+      if (ok) await ui.trash(target);
+      return { ok };
     },
     'ui.confirm': async (p) => ({ ok: await ui.confirm(str(p.message, 300), str(p.detail || '', 1000)) }),
     'ui.openExternal': async (p) => {

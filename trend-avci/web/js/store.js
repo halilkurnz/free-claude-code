@@ -12,17 +12,23 @@ export const DEFAULTS = {
       mastodon: true, lemmy: true,
     },
     customFeeds: [],
+    visualSources: { openverse: true, commons: true, nasa: true, artic: true, pexels: true, pixabay: true },
+    agents: [],
+    templates: [],
+    musicFavorites: [],
+    discover: { layout: 'cards', sort: 'attention', hideDull: true, hideDone: true },
     ai: { provider: 'gemini', models: {}, customUrl: '' },
     video: {
       format: '9:16', quality: '1080', fps: 30, seconds: 75, fit: 'cover', zoom: 100,
       language: 'tr-TR', dialect: '', voiceEngine: 'native', voice: '', geminiVoice: 'Kore', geminiModel: 'gemini-3.8-flash-tts',
-      elevenModel: 'eleven_multilingual_v2', elevenVoice: '', googleModel: 'Chirp3-HD', googleVoice: '', rate: 1, pitch: 1,
+      elevenModel: 'eleven_multilingual_v2', elevenVoice: '', googleModel: 'Chirp3-HD', googleVoice: '',
+      azureModel: 'Neural', azureVoice: '', azureRegion: 'westeurope', cartesiaModel: 'sonic-3.6', cartesiaVoice: '', voiceCare: 'group', rate: 1, pitch: 1,
       longMinutes: 0, headline: true, progressBar: true,
       captions: true, captionStyle: 'bold', captionColor: '#ffffff', captionHighlight: '#ffd400', captionOutline: '#000000',
       captionBox: '#080a0e', captionBoxOpacity: 72, captionScale: 100, captionFont: 'system', captionUppercase: false,
       captionWords: 0, captionX: 0.5, captionY: 0, captionPosition: 'bottom', captionOffset: 0,
-      subMode: 'main', subLanguage: '', subColor: '#ffe680', subScale: 70, subExport: [],
-      music: 'calm', musicVolume: 25, visuals: 'auto', media: 'photo', sampleAs: 'clip',
+      subMode: 'main', subLanguage: '', subColor: '#ffe680', subScale: 70, subExport: [], captionTiming: 'words',
+      music: 'calm', musicTrack: null, musicVolume: 25, visuals: 'auto', media: 'variety', sampleAs: 'clip',
     },
     brand: {
       name: '', color: '#f4622d', watermark: true,
@@ -30,14 +36,16 @@ export const DEFAULTS = {
     },
     security: { autoLockMin: 10, secureScreen: true },
   },
-  library: { items: {}, produced: [] },
+  library: { items: {}, produced: [], ideas: {} },
   auto: {
-    enabled: false, intervalMin: 60, topics: [], produce: false, maxPerDay: 3, mode: 'original',
+    enabled: false, intervalMin: 60, topics: [], produce: false, approve: false, approved: {}, maxPerDay: 3, mode: 'original',
+    minScore: 45, days: 3, order: 'score', block: '', template: '', sources: null, hoursFrom: 0, hoursTo: 24,
     processed: {}, queue: [], paused: {}, lastRun: 0, producedDay: '', producedCount: 0, log: [],
   },
   usage: { day: '', search: 0, units: 0 },
   notes: { list: [] },
   voice: { sample: '', consent: '', key: '', keyAt: 0, analysis: null, accepted: false },
+  music: { name: '', data: '' },
 };
 
 export const state = {};
@@ -67,6 +75,8 @@ export async function loadAll() {
       saved = undefined;
     }
     state[key] = merge(DEFAULTS[key], saved);
+    // 1.3 ve öncesi: tek tür görsel yerine zengin karışıma geçilir.
+    if (key === 'settings' && saved && !saved.visualSources && saved.video?.media === 'photo') state.settings.video.media = 'variety';
   }
 }
 

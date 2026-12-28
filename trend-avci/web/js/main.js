@@ -10,14 +10,16 @@ import { libraryView } from './views/library.js';
 import { studioView, openStudio, resetStudio } from './views/studio.js';
 import { autoView } from './views/auto.js';
 import { settingsView } from './views/settings.js';
+import { icon } from './icons.js';
 import { commandPanel, resetCommands } from './views/command.js';
 
 const VIEWS = [
-  ['discover', 'Keşfet', '🔎', discoverView],
-  ['library', 'Kayıtlar', '🗂️', libraryView],
-  ['studio', 'Stüdyo', '🎬', studioView],
-  ['auto', 'Otomatik', '🔁', autoView],
-  ['settings', 'Ayarlar', '⚙️', settingsView],
+  // İş akışı sırası: konuyu bul, videoyu yap, otomatiğe bağla, sonuçlara bak.
+  ['discover', 'Keşfet', discoverView, 'Konu bul'],
+  ['studio', 'Stüdyo', studioView, 'Video hazırla'],
+  ['auto', 'Otomatik', autoView, 'Kendiliğinden üret'],
+  ['library', 'Kayıtlar', libraryView, 'Videolar ve konular'],
+  ['settings', 'Ayarlar', settingsView, 'Servisler ve klasör'],
 ];
 
 const root = document.getElementById('app');
@@ -31,12 +33,14 @@ const app = {
   info: { platform: '', version: '', outputDir: '' },
   pendingSearch: undefined,
   current: 'discover',
+  passwordless: false,
+  refreshShell() { const at = app.current; shell(); app.go(at); },
 
   go(name) {
     if (locked) return;
     const view = VIEWS.find((v) => v[0] === name) || VIEWS[0];
     app.current = view[0];
-    clear(main).append(view[3](app));
+    clear(main).append(view[2](app));
     main.scrollTop = 0;
     for (const b of nav.querySelectorAll('button[data-view]')) {
       const on = b.dataset.view === app.current;
@@ -53,6 +57,7 @@ const app = {
 
   async lock() {
     if (locked) return;
+    app.passwordless = false;
     locked = true;
     clearInterval(lockTimer);
     engine.halt();
@@ -87,9 +92,10 @@ function shell() {
   main = h('main', { class: 'main', id: 'main' });
   nav = h('nav', { class: 'nav', 'aria-label': 'Bölümler' },
     h('div', { class: 'brand' }, h('img', { src: 'icons/icon.png', alt: '' }), h('span', {}, 'Trend Avcı')),
-    VIEWS.map(([name, label, icon]) => h('button', { dataset: { view: name }, onClick: () => app.go(name) }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon), h('span', {}, label))),
-    h('button', { class: 'nav-extra', onClick: () => panel.toggle() }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '💬'), h('span', {}, 'Komut')),
-    h('button', { class: 'nav-extra nav-lock', onClick: () => app.lock() }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '🔒'), h('span', {}, 'Kilitle')));
+    VIEWS.map(([name, label, , hint]) => h('button', { dataset: { view: name }, onClick: () => app.go(name) }, icon(name), h('span', { class: 'nav-text' }, h('span', {}, label), h('small', {}, hint)))),
+    h('div', { class: 'nav-bottom' },
+      h('button', { class: 'nav-extra', onClick: () => panel.toggle() }, icon('help'), h('span', {}, 'Yardımcı')),
+      app.passwordless ? null : h('button', { class: 'nav-extra nav-lock', onClick: () => app.lock() }, icon('lock'), h('span', {}, 'Kilitle'))));
   clear(root).append(h('div', { class: 'shell' }, nav, main, panel.element, jobsElement));
 }
 
@@ -98,7 +104,7 @@ function watchIdle() {
   clearInterval(lockTimer);
   lockTimer = setInterval(() => {
     const minutes = state.settings?.security.autoLockMin;
-    if (!minutes || jobs.busy || state.auto?.enabled) {
+    if (!minutes || app.passwordless || jobs.busy || state.auto?.enabled) {
       lastActivity = Date.now();
       return;
     }
@@ -109,6 +115,7 @@ function watchIdle() {
 async function unlocked() {
   await loadAll();
   app.info = await call('app.info');
+  app.passwordless = Boolean((await call('vault.status')).passwordless);
   locked = false;
   shell();
   await call('ui.secureScreen', { on: state.settings.security.secureScreen }).catch(() => {});
@@ -153,8 +160,15 @@ async function boot() {
     return;
   }
   try {
-    const status = await call('vault.status');
+    let status = await call('vault.status');
     if (status.unlocked) await call('vault.lock');
+    // Parola istemeyen kasa kendiliğinden açılır; ilk kurulumda parola sorulmaz.
+    try {
+      status = await call('vault.start');
+    } catch (err) {
+      toast(err.message, 'error', 15000);
+    }
+    if (status.unlocked) return void await unlocked();
     clear(root).append(lockView({ ...status, unlocked: false }, unlocked));
   } catch (err) {
     clear(root).append(h('div', { class: 'lock' }, h('div', { class: 'lock-card' }, h('h1', {}, 'Açılamadı'), h('p', {}, err.message))));

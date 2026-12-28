@@ -6,6 +6,10 @@ dns.promises.lookup = async () => [{ address: '8.8.8.8', family: 4 }];
 dns.lookup = (_h, o, cb) => (cb || o)(null, [{ address: '8.8.8.8', family: 4 }]);
 const { app } = require('electron');
 app.setPath('userData', process.env.TREND_DENEME);
+// Windows'un hesap korumasını (DPAPI) Linux'ta taklit eder; parolasız açılış böyle denenir.
+const v = require('../desktop/core/vault.js');
+const Asil = v.Vault;
+v.Vault = class extends Asil { constructor(dir) { super(dir, { protect: (b) => Buffer.from(b).reverse(), unprotect: (b) => Buffer.from(b).reverse() }); } };
 app.setPath('videos', path.join(process.env.TREND_DENEME, 'videolar'));
 
 const ses = (saniye) => {
@@ -34,6 +38,14 @@ require.cache[t].exports.transport = async (_net, url, o) => {
     return json({ audioContent: wav(ses(3)).toString('base64') });
   }
   if (u.host === 'generativelanguage.googleapis.com') return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav(ses(3)).toString('base64') } }] } }] });
+  if (u.host === 'news.google.com') {
+    const madde = (t, i) => `<item><title>${t} - Haber ${i}</title><link>https://news.google.com/a${i}</link><pubDate>${new Date(Date.now() - i * 3600e3).toUTCString()}</pubDate></item>`;
+    return { status: 200, headers: { 'content-type': 'application/xml' }, body: Buffer.from(`<rss><channel>${['Bilim insanları yeni bir gezegen keşfetti', 'Kutup ışıkları neden ilk kez Ankara semalarında görüldü', 'İstanbul hava durumu bugün'].map((x, i) => madde(x, i + 1)).join('')}</channel></rss>`) };
+  }
+  if (u.host === 'api.openverse.org' && u.pathname.includes('/audio')) return json({ results: [{ id: 'aaaaaaaa-1111-2222-3333-444444444444', title: 'Calm Morning', creator: 'Ada', license: 'by', license_version: '4.0', foreign_landing_url: 'https://www.jamendo.com/track/1', url: 'https://prod-1.storage.jamendo.com/a.mp3', duration: 95000, genres: ['ambient'], mature: false }] });
+  if (u.host.endsWith('jamendo.com')) return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(12)) };
+  if (u.host === '127.0.0.1:8880') return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(3)) };
+  if (u.host === 'api.groq.com') return json({ words: [{ word: 'Bu', start: 0.1, end: 0.4 }], text: '' });
   return { status: 404, headers: {}, body: Buffer.from('') };
 };
 require('../desktop/main.js');

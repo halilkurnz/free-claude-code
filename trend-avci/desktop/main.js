@@ -73,6 +73,14 @@ function platformUi() {
     openExternal: (url) => shell.openExternal(url),
     openFolder: async (dir) => { fs.mkdirSync(dir, { recursive: true }); await shell.openPath(dir); return { ok: true }; },
     reveal: (file) => { shell.showItemInFolder(file); return { ok: true }; },
+    openFile: async (file) => { await shell.openPath(file); return { ok: true }; },
+    trash: (target) => shell.trashItem(target),
+    async chooseFolder(current) {
+      const r = await dialog.showOpenDialog(win, {
+        title: 'Videoların kaydedileceği klasör', defaultPath: current, buttonLabel: 'Bu klasörü seç', properties: ['openDirectory', 'createDirectory'],
+      });
+      return r.canceled ? '' : r.filePaths[0] || '';
+    },
     keepAwake(on) {
       if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
       if (!on && awakeId !== null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
@@ -125,7 +133,7 @@ function start() {
     height: 820,
     minWidth: 380,
     minHeight: 560,
-    backgroundColor: '#11141b',
+    backgroundColor: '#0c0e14',
     icon: path.join(WEB_ROOT, 'icons', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -139,7 +147,7 @@ function start() {
       backgroundThrottling: false,
     },
   });
-  // Görüntü süreci çökerse boş ekranda kalma: yeniden yükle (kilit ekranı gelir).
+  // Görüntü süreci çökerse boş ekranda kalma: yeniden yükle (parolasızsa kendiliğinden açılır).
   win.webContents.on('render-process-gone', (_event, details) => {
     if (details.reason === 'clean-exit') return;
     vault.lock();

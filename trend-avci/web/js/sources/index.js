@@ -3,6 +3,7 @@ import * as yt from './youtube.js';
 import { trends, news, customFeed, COUNTRIES } from './feeds.js';
 import * as wiki from './wiki.js';
 import * as more from './more.js';
+import { rate } from './score.js';
 import { state, save } from '../store.js';
 
 export const SOURCE_GROUPS = [
@@ -44,10 +45,11 @@ export function interleave(groups) {
   return out;
 }
 
-export function arrange(groups, sort) {
+export function arrange(groups, sort, query = '') {
   if (sort === 'recent') return groups.flat().sort((a, b) => b.publishedAt - a.publishedAt);
   if (sort === 'views') return groups.flat().sort((a, b) => b.metric - a.metric);
-  return interleave(groups);
+  if (sort === 'sources') return interleave(groups);
+  return rate(groups.flat(), { query });
 }
 
 async function gather(tasks) {
@@ -66,7 +68,7 @@ async function gather(tasks) {
   return { groups, errors, quota };
 }
 
-export async function searchAll({ q, sources = enabledSources(), length = 'any', days = 0, sort = 'mixed' }) {
+export async function searchAll({ q, sources = enabledSources(), length = 'any', days = 0, sort = 'attention' }) {
   const usage = state.usage;
   const region = state.settings.country;
   const tasks = [];
@@ -91,10 +93,10 @@ export async function searchAll({ q, sources = enabledSources(), length = 'any',
   for (const feed of more.NEWS_FEEDS) if (sources.includes(feed[0])) tasks.push([feed[0], () => more.newsFeed(feed, { q })]);
   const res = await gather(tasks);
   await save('usage');
-  return { items: arrange(res.groups.map((g) => byLength(g, length)), sort), errors: res.errors, quota: res.quota };
+  return { items: arrange(res.groups.map((g) => byLength(g, length)), sort, q), errors: res.errors, quota: res.quota };
 }
 
-export async function trendingAll({ sources = enabledSources(), length = 'any', sort = 'mixed', category = '' } = {}) {
+export async function trendingAll({ sources = enabledSources(), length = 'any', sort = 'attention', category = '' } = {}) {
   const usage = state.usage;
   const region = state.settings.country;
   const tasks = [];

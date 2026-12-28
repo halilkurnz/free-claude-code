@@ -47,7 +47,7 @@ export function voiceCard({ language, onUseDevice, onUseClone, onChange = () => 
     h('p', { class: 'read-text' }, text),
     h('div', { class: 'row wrap' },
       recordButton({
-        label: myVoice()[kind] ? 'Yeniden kaydet' : '🎤 Kaydet', maxSeconds,
+        label: myVoice()[kind] ? 'Yeniden kaydet' : '🎤 Kaydet', maxSeconds, raw: true,
         onRecorded: async (blob) => { await saveRecording(kind, blob); paint(); },
         onError: fail,
       }),

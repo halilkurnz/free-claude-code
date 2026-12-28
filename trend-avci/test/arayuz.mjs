@@ -1,7 +1,7 @@
 // Gerçek programı örnek yanıtlarla açıp dener. Playwright gerekir; Linux'ta root olmayan kullanıcı ve xvfb-run ile.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -36,27 +36,56 @@ const git = (ad) => s.locator('nav button', { hasText: ad }).first().click();
 const kutu = (ad) => s.locator('.look-body label', { hasText: ad }).locator('select').first();
 
 try {
-  await s.fill('input[placeholder^="Yeni parola"]', 'deneme parolası');
-  await s.fill('input[aria-label="Parola tekrar"]', 'deneme parolası');
-  await cek('kilit');
-  await s.click('button[type=submit]');
-  await s.locator('nav button', { hasText: 'Ayarlar' }).first().waitFor();
-  await cek('kesfet');
-  for (const ad of ['Kayıtlar', 'Otomatik', 'Komut']) { await git(ad); await s.waitForTimeout(200); await cek(ad.toLowerCase()); }
+  // İlk açılış: parola sorulmaz.
+  await s.locator('nav button', { hasText: 'Keşfet' }).first().waitFor();
+  assert.equal(await s.locator('input[type=password]').count(), 0);
+  await cek('kesfet-bos');
+  await s.getByRole('button', { name: 'Bugünün gündemi', exact: true }).click();
+  await s.locator('.card h3', { hasText: 'gezegen' }).waitFor({ timeout: 40000 });
+  assert.equal(await s.locator('.card h3', { hasText: 'hava durumu' }).count(), 0, 'sıkıcı içerik gizlenmeli');
+  await cek('kesfet-kart');
+  await s.getByRole('button', { name: 'Ayrıntılı liste' }).click();
+  await s.locator('.item-row .pick').first().check();
+  await cek('kesfet-liste');
+  await s.getByRole('button', { name: 'Otomatik sıraya ekle' }).click();
+  await s.getByRole('button', { name: 'Sıkışık liste' }).click();
+  await cek('kesfet-sikisik');
+  await git('Kayıtlar'); await cek('kayitlar-bos');
+  await git('Otomatik');
+  await s.locator('.item-row').first().waitFor();
+  await cek('otomatik-sira');
+  await s.getByRole('tab', { name: 'Plan' }).click(); await cek('otomatik-plan');
 
-  await git('Ayarlar');
-  for (const ad of ['Google Gemini', 'ElevenLabs', 'Google Cloud Text-to-Speech']) assert.ok(await s.getByText(ad).count(), ad);
-  await cek('ayarlar');
+  await git('Ayarlar'); await cek('ayarlar-genel');
+  await s.getByRole('tab', { name: 'Servisler' }).click();
+  await s.locator('summary', { hasText: 'Seslendirme' }).click();
+  for (const ad of ['Google Gemini', 'ElevenLabs', 'Google Cloud Text-to-Speech', 'Cartesia', 'Microsoft Azure Speech']) assert.ok(await s.getByText(ad).count(), ad);
+  await cek('ayarlar-servisler');
+  await s.getByRole('tab', { name: 'Ajanlar' }).click(); await cek('ayarlar-ajanlar');
+  await s.getByRole('button', { name: /Kendi ses sunucum/ }).click();
+  await cek('ajan-ekle');
   await s.evaluate(async () => {
     for (const name of ['gemini', 'elevenlabs', 'googletts']) await window.desktopBridge.call('secret.set', { name, value: 'deneme-anahtari' });
   });
 
   await git('Stüdyo');
+  await cek('studyo-konu');
   await s.fill('input[aria-label="Videonun konusu"]', 'Gökyüzü neden mavi');
   await s.getByRole('button', { name: 'Boş taslak' }).click();
   const sahneler = s.locator('textarea[aria-label^="Sahne"]');
   const adet = await sahneler.count();
   for (let i = 0; i < adet; i += 1) await sahneler.nth(i).fill(`Bu ${i + 1}. sahnenin deneme metnidir.`);
+  await cek('studyo-senaryo');
+  await s.getByRole('button', { name: /^Devam/ }).click();
+  await s.waitForTimeout(500); await cek('studyo-gorsel');
+  await s.getByRole('tab', { name: 'Müzik', exact: true }).click(); await cek('studyo-muzik');
+  await kutu('Müzik nereden').selectOption('library');
+  await s.fill('input[aria-label="Müzik ara"]', 'calm');
+  await s.locator('.look-body').getByRole('button', { name: 'Ara', exact: true }).click();
+  await s.locator('.item-row', { hasText: 'Calm Morning' }).getByRole('button', { name: 'Kullan', exact: true }).click();
+  await s.getByText('Seçili ✓').first().waitFor();
+  await cek('studyo-muzik-arsiv');
+  await s.getByRole('tab', { name: 'Altyazı', exact: true }).click(); await cek('studyo-altyazi');
   await s.getByRole('tab', { name: 'Ses', exact: true }).click();
 
   await kutu('Seslendirme').selectOption('googletts');
@@ -85,19 +114,43 @@ try {
 
   // Uçtan uca: ElevenLabs sesiyle video üret.
   await s.getByRole('tab', { name: 'Görseller', exact: true }).click();
-  await kutu('Görsel kaynağı').selectOption('generated');
+  await kutu('Görseller nereden').selectOption('generated');
+  await s.locator('.step', { hasText: 'Üret' }).click();
+  await cek('studyo-uret');
   const once = istekler('api.elevenlabs.io').length;
   await s.getByRole('button', { name: 'Videoyu üret' }).click();
   await s.getByRole('heading', { name: 'Video hazır' }).waitFor({ timeout: Number(process.env.URETIM_SURESI || 240) * 1000 });
   assert.equal(istekler('api.elevenlabs.io').length - once, adet, 'her sahne bir kez istenmeli');
-  const dosyalar = await readdir(path.join(klasor, 'videolar', 'TrendAvci'));
+  const kok = path.join(klasor, 'videolar', 'TrendAvci');
+  const klasorler = await readdir(kok);
+  assert.equal(klasorler.length, 1, 'tek klasör olmalı');
+  const dosyalar = await readdir(path.join(kok, klasorler[0]));
   for (const uz of ['.mp4', '.srt', '.txt']) assert.ok(dosyalar.some((d) => d.endsWith(uz)), uz);
-  const mp4 = path.join(klasor, 'videolar', 'TrendAvci', dosyalar.find((d) => d.endsWith('.mp4')));
+  assert.match(await readFile(path.join(kok, klasorler[0], dosyalar.find((d) => d.endsWith('.txt'))), 'utf8'), /Calm Morning/, 'müzik sahibi yazılmalı');
+  const mp4 = path.join(kok, klasorler[0], dosyalar.find((d) => d.endsWith('.mp4')));
   console.log('video:', mp4, (await stat(mp4)).size);
   await cek('video-hazir');
 
+  await git('Kayıtlar');
+  await s.getByRole('button', { name: 'Ayrıntı ve öneriler' }).click();
+  await cek('kayitlar');
+  await s.setViewportSize({ width: 900, height: 700 }).catch(() => {});
+  await s.waitForTimeout(300); await cek('dar');
+
+  // İsteyen parola koyabilir; o zaman kilit çalışır.
+  await git('Ayarlar');
+  await s.getByRole('tab', { name: 'Genel' }).click();
+  assert.equal(await s.locator('nav button', { hasText: 'Kilitle' }).count(), 0);
+  await s.locator('summary', { hasText: 'Açılışa parola koy' }).click();
+  await s.fill('input[aria-label="Yeni parola"]', 'deneme parolası');
+  await s.getByRole('button', { name: 'Parolayı belirle' }).click();
   await git('Kilitle');
   await s.waitForSelector('input[placeholder="Parola"]');
+  await cek('kilit');
+  await s.fill('input[placeholder="Parola"]', 'deneme parolası');
+  await s.click('button[type=submit]'); // "bir daha sorma" işaretli gelir
+  await s.locator('nav button', { hasText: 'Keşfet' }).first().waitFor();
+  assert.equal(await s.locator('nav button', { hasText: 'Kilitle' }).count(), 0);
   assert.deepEqual(sorunlar.filter((x) => !/404/.test(x)), []);
   console.log('Arayüz denemesi başarılı.');
 } catch (e) {

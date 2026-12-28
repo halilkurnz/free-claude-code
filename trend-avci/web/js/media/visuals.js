@@ -1,8 +1,9 @@
-// Sahne görselleri ve klipleri: kullanıcının kendi dosyaları, Pexels / Pixabay (anahtarla),
-// Wikimedia Commons (anahtarsız) veya uygulamanın çizdiği arka plan.
+// Sahne görselleri ve klipleri: kullanıcının kendi dosyaları, anahtarsız arşivler (Openverse, Wikimedia Commons,
+// NASA, Art Institute of Chicago), anahtarlı Pexels / Pixabay, yapay zekâ resmi veya uygulamanın çizdiği arka plan.
 // Her görsel "gerektiğinde açılır"; böylece uzun videoda bellek dolmaz.
 import { getJson, getBytes, plain, webUrl } from '../net.js';
 import { probeVideo, stillFrame } from './clips.js';
+import { agentImage } from '../ai/agents.js';
 
 const FREE_LICENSE = /^(cc0|public domain|pd\b|cc by(-sa)?( |$))/i;
 const MAX_CLIP = 20 * 1024 * 1024; // telefonun yanıt sınırının altında
@@ -15,9 +16,9 @@ async function pexels(query, orientation) {
   }));
 }
 
-async function pixabay(query, orientation) {
+async function pixabay(query, orientation, type) {
   const dir = orientation === 'portrait' ? 'vertical' : 'horizontal';
-  const res = await getJson(`https://pixabay.com/api/?image_type=photo&safesearch=true&per_page=12&orientation=${dir}&q=${encodeURIComponent(query.slice(0, 90))}`, { auth: 'pixabay' });
+  const res = await getJson(`https://pixabay.com/api/?image_type=${type === 'illustration' ? 'illustration' : 'photo'}&safesearch=true&per_page=12&orientation=${dir}&q=${encodeURIComponent(query.slice(0, 90))}`, { auth: 'pixabay' });
   return (res.hits || []).map((h) => ({
     url: h.largeImageURL || h.webformatURL,
     credit: { text: `Görsel: ${h.user} (Pixabay)`, license: 'Pixabay İçerik Lisansı', url: webUrl(h.pageURL) },
@@ -67,8 +68,72 @@ async function pixabayVideo(query, orientation) {
   }));
 }
 
-const PHOTOS = { pexels, pixabay, commons };
-const VIDEOS = { pexels: pexelsVideo, pixabay: pixabayVideo };
+async function openverse(query, orientation, type) {
+  const shape = { portrait: 'tall', landscape: 'wide' }[orientation];
+  const params = new URLSearchParams({ q: query.slice(0, 150), license: 'cc0,pdm,by,by-sa', page_size: '20', category: { illustration: 'illustration', art: 'digitized_artwork' }[type] || 'photograph' });
+  if (shape && type === 'photo') params.set('aspect_ratio', shape);
+  const res = await getJson(`https://api.openverse.org/v1/images/?${params}`);
+  return (res.results || []).filter((p) => !p.mature && /^[\w-]{8,60}$/.test(p.id) && (!p.width || p.width >= 700)).map((p) => ({
+    url: `https://api.openverse.org/v1/images/${p.id}/thumb/?full_size=true`,
+    credit: { text: `Görsel: ${plain(p.creator) || 'Bilinmiyor'} (Openverse)`.slice(0, 160), license: p.license === 'pdm' ? 'Kamu malı' : p.license === 'cc0' ? 'CC0' : `CC ${p.license.toUpperCase()} ${p.license_version || ''}`.trim(), url: webUrl(p.foreign_landing_url) },
+  }));
+}
+
+const secure = (url) => String(url || '').replace(/^http:/, 'https:').replace(/ /g, '%20');
+const nasaCredit = (d, word) => ({ text: `${word}: ${plain(d.title).slice(0, 100)} (NASA)`, license: 'NASA (genellikle telifsiz)', url: `https://images.nasa.gov/details/${encodeURIComponent(d.nasa_id)}` });
+
+// Telif sahibi NASA olmayan kayıtlar açıklamasında © ile belirtilir; onlar alınmaz.
+const nasaItems = async (query, type) => ((await getJson(`https://images-api.nasa.gov/search?media_type=${type}&page_size=20&q=${encodeURIComponent(query)}`)).collection?.items || [])
+  .filter((i) => i.data?.[0]?.nasa_id && !/©|copyright/i.test(`${i.data[0].description} ${i.data[0].secondary_creator || ''}`));
+
+async function nasa(query) {
+  return (await nasaItems(query, 'image')).flatMap((i) => {
+    const thumb = secure(i.links?.find((l) => /~(thumb|small|medium|large)\.jpg$/.test(l.href))?.href);
+    return thumb ? [{ url: thumb.replace(/~\w+\.jpg$/, '~large.jpg'), more: [thumb.replace(/~\w+\.jpg$/, '~medium.jpg'), thumb], credit: nasaCredit(i.data[0], 'Görsel') }] : [];
+  });
+}
+
+async function nasaVideo(query) {
+  return (await nasaItems(query, 'video')).map(({ data: [d] }) => ({
+    url: `nasa:${d.nasa_id}`,
+    async resolve() {
+      const res = await getJson(`https://images-api.nasa.gov/asset/${encodeURIComponent(d.nasa_id)}`);
+      const files = (res.collection?.items || []).map((x) => secure(x.href));
+      return ['~medium.mp4', '~mobile.mp4', '~small.mp4'].map((end) => files.find((f) => f.endsWith(end))).find(Boolean) || '';
+    },
+    credit: nasaCredit(d, 'Video'),
+  }));
+}
+
+async function artic(query) {
+  const res = await getJson(`https://api.artic.edu/api/v1/artworks/search?limit=15&fields=id,title,image_id,artist_title&query%5Bterm%5D%5Bis_public_domain%5D=true&q=${encodeURIComponent(query)}`);
+  return (res.data || []).filter((d) => /^[\w-]{10,60}$/.test(d.image_id || '')).map((d) => ({
+    url: `https://www.artic.edu/iiif/2/${d.image_id}/full/843,/0/default.jpg`,
+    credit: { text: `Eser: ${plain(d.title)} – ${plain(d.artist_title) || 'Bilinmiyor'} (Art Institute of Chicago)`.slice(0, 180), license: 'CC0', url: `https://www.artic.edu/artworks/${Number(d.id)}` },
+  }));
+}
+
+async function commonsVideo(query) {
+  const res = await getJson('https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=15'
+    + `&gsrsearch=${encodeURIComponent(`${query} filetype:video`)}&prop=imageinfo&iiprop=url%7Cextmetadata%7Cmime%7Csize`);
+  return Object.values(res.query?.pages || {}).sort((a, b) => a.index - b.index).map((p) => p.imageinfo?.[0])
+    .filter((i) => i && /webm|mp4/.test(i.mime) && i.size < MAX_CLIP && i.width >= 640 && FREE_LICENSE.test(i.extmetadata?.LicenseShortName?.value || ''))
+    .map((i) => ({ url: i.url, credit: { text: `Video: ${plain(i.extmetadata?.Artist?.value) || 'Wikimedia Commons'}`.slice(0, 160), license: i.extmetadata.LicenseShortName.value, url: webUrl(i.descriptionurl) } }));
+}
+
+const PHOTOS = { pexels, pixabay, openverse, commons, nasa, artic };
+const VIDEOS = { pexels: pexelsVideo, pixabay: pixabayVideo, nasa: nasaVideo, commons: commonsVideo };
+
+// Ekranlarda gösterilen kaynak listesi: [kimlik, ad, anahtar adı, ne verir]
+export const VISUAL_SOURCES = [
+  ['openverse', 'Openverse', '', 'Fotoğraf, çizim ve sanat eseri'],
+  ['commons', 'Wikimedia Commons', '', 'Fotoğraf ve video'],
+  ['nasa', 'NASA', '', 'Uzay ve bilim: fotoğraf ve video'],
+  ['artic', 'Art Institute of Chicago', '', 'Tablo ve tarihî eserler'],
+  ['pexels', 'Pexels', 'pexels', 'Fotoğraf ve kaliteli video klip'],
+  ['pixabay', 'Pixabay', 'pixabay', 'Fotoğraf, çizim ve video klip'],
+  ['pollinations', 'Pollinations', 'pollinations', 'Yapay zekâyla çizilen resim'],
+];
 
 export async function decodeImage(blob) {
   const bitmap = await createImageBitmap(blob);
@@ -88,6 +153,19 @@ async function loadImage(url, credit) {
   const blob = new Blob([bytes], { type: type || 'image/jpeg' });
   (await decodeImage(blob)).close(); // bozuk dosyayı şimdi ele
   return imageVisual(blob, credit);
+}
+
+// Aday dosyanın daha küçük sürümleri varsa sırayla denenir.
+async function loadAny(candidate) {
+  let last;
+  for (const url of [candidate.url, ...(candidate.more || [])]) {
+    try {
+      return await loadImage(url, candidate.credit);
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last;
 }
 
 async function loadVideo(url, credit) {
@@ -118,7 +196,50 @@ export async function generated(seed, width, height) {
   g.addColorStop(1, `hsl(${(hue + 55) % 360} 70% 10%)`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
-  for (let i = 0; i < 9; i += 1) {
+  const pattern = Math.floor(rand() * 5);
+  const long = Math.max(width, height);
+  ctx.lineCap = 'round';
+  if (pattern === 1) { // eğik şeritler
+    for (let i = -3; i < 12; i += 1) {
+      ctx.fillStyle = `hsl(${(hue + i * 9) % 360} 75% 55% / ${0.05 + rand() * 0.12})`;
+      ctx.beginPath();
+      ctx.moveTo(i * long * 0.14, 0);
+      ctx.lineTo((i + 0.8) * long * 0.14, 0);
+      ctx.lineTo((i + 2.6) * long * 0.14, height);
+      ctx.lineTo((i + 1.8) * long * 0.14, height);
+      ctx.fill();
+    }
+  } else if (pattern === 2) { // dalgalar
+    for (let i = 0; i < 7; i += 1) {
+      const base = height * (0.3 + i * 0.11);
+      const tall = height * (0.03 + rand() * 0.05);
+      const shift = rand() * 6;
+      ctx.fillStyle = `hsl(${(hue + i * 14) % 360} 70% ${48 - i * 4}% / 0.2)`;
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let x = 0; x <= width + 20; x += 20) ctx.lineTo(x, base + Math.sin((x / width) * 7 + shift) * tall);
+      ctx.lineTo(width, height);
+      ctx.fill();
+    }
+  } else if (pattern === 3) { // halkalar
+    for (let i = 0; i < 12; i += 1) {
+      ctx.strokeStyle = `hsl(${(hue + rand() * 80) % 360} 80% 62% / 0.2)`;
+      ctx.lineWidth = long * (0.002 + rand() * 0.012);
+      ctx.beginPath();
+      ctx.arc(rand() * width, rand() * height, long * (0.05 + rand() * 0.3), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (pattern === 4) { // yıldız ve bağlantılar
+    const dots = Array.from({ length: 46 }, () => [rand() * width, rand() * height, long * (0.001 + rand() * 0.004)]);
+    ctx.strokeStyle = `hsl(${(hue + 40) % 360} 80% 72% / 0.16)`;
+    ctx.lineWidth = Math.max(1, long * 0.0012);
+    dots.forEach(([x, y], i) => dots.slice(i + 1).forEach(([x2, y2]) => {
+      if (Math.hypot(x - x2, y - y2) < long * 0.13) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke(); }
+    }));
+    ctx.fillStyle = `hsl(${(hue + 40) % 360} 90% 82% / 0.8)`;
+    for (const [x, y, r] of dots) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  for (let i = 0; i < (pattern ? 4 : 9); i += 1) {
     const x = rand() * width;
     const y = rand() * height;
     const r = (0.12 + rand() * 0.38) * Math.max(width, height);
@@ -131,10 +252,44 @@ export async function generated(seed, width, height) {
   return canvas.transferToImageBitmap();
 }
 
-export function chain(choice, keys) {
+const SPACE = /\b(space|planet|moon|mars|star|stars|galaxy|rocket|astronaut|satellite|nasa|comet|asteroid|orbit|nebula|telescope|solar|universe|jupiter|saturn|venus|spacecraft|iss|eclipse|black hole|earth)\b/i;
+const PAST = /\b(ancient|medieval|century|king|queen|empire|painting|art|museum|history|historic|war|battle|myth|roman|greek|egypt|ottoman|portrait|sculpture)\b/i;
+
+// Bir sahne için denenecek kaynaklar. Aynı kalitedeki kaynaklar sahneden sahneye yer değiştirir: görüntüler tekdüze olmaz.
+export function chain(choice, keys, { type = 'photo', query = '', turn = 0, off = [] } = {}) {
   if (choice === 'generated' || choice === 'own') return [];
   if (choice && choice !== 'auto') return [choice];
-  return [keys.pexels ? 'pexels' : null, keys.pixabay ? 'pixabay' : null, 'commons'].filter(Boolean);
+  const turned = (list) => (turn % 2 ? [...list].reverse() : list);
+  const stock = turned(['pexels', 'pixabay'].filter((k) => keys[k]));
+  let list;
+  if (type === 'video') list = [...(SPACE.test(query) ? ['nasa'] : []), ...stock, 'commons'];
+  else if (type === 'art') list = [...turned(['artic', 'openverse']), 'commons'];
+  else if (type === 'illustration') list = [keys.pixabay ? 'pixabay' : null, 'openverse', 'commons'];
+  else list = [...(SPACE.test(query) ? ['nasa'] : []), ...stock, ...turned(['openverse', 'commons']), ...(PAST.test(query) ? ['artic'] : [])];
+  return list.filter((p) => p && !off.includes(p));
+}
+
+// "Zengin karışım" sırası: her sahne farklı türde bir görüntü alır.
+const VARIETY = ['video', 'photo', 'illustration', 'video', 'photo', 'art'];
+export function sceneType(media, i) {
+  if (media === 'variety') return VARIETY[i % VARIETY.length];
+  if (media === 'mixed') return i % 2 === 0 ? 'video' : 'photo';
+  return media || 'photo';
+}
+
+async function drawWithAi(prompt, { choice, width, height, seed, agents }) {
+  const scale = Math.min(1, 1024 / Math.max(width, height));
+  const size = [width, height].map((x) => Math.round((x * scale) / 64) * 64);
+  const text = `${prompt}, high quality, detailed, no text, no watermark`;
+  if (choice.startsWith('agent:')) {
+    const blob = await agentImage(agents, choice, text, size);
+    (await decodeImage(blob)).close();
+    return imageVisual(blob, { text: 'Görsel: yapay zekâ ile üretildi (kendi ajanın)', license: '', url: '' });
+  }
+  const { bytes, type } = await getBytes(`https://gen.pollinations.ai/image/${encodeURIComponent(text.slice(0, 400))}?model=flux&width=${size[0]}&height=${size[1]}&seed=${seed}&safe=true`, { auth: 'pollinations', timeoutMs: 150000 });
+  const blob = new Blob([bytes], { type: type || 'image/jpeg' });
+  (await decodeImage(blob)).close();
+  return imageVisual(blob, { text: 'Görsel: yapay zekâ ile üretildi (Pollinations, FLUX)', license: '', url: '' });
 }
 
 // Bir videodan k. sahne için alınacak parça. Her sahne farklı bir yerden başlar ve sahne boyunca
@@ -169,8 +324,11 @@ export async function ownVisuals(files, count, { sampleAs = 'clip', seconds = []
   });
 }
 
+// Aynı anda birkaç sahne hazırlanır; tek tek beklemeye göre çok daha hızlıdır.
+const PARALLEL = 4;
+
 export async function gatherVisuals(scenes, {
-  choice = 'auto', media = 'photo', keys = {}, width, height, topic = '', own = [], sampleAs = 'clip', seconds = [], onProgress = () => {}, signal,
+  choice = 'auto', media = 'photo', keys = {}, width, height, topic = '', own = [], sampleAs = 'clip', seconds = [], off = [], agents = [], onProgress = () => {}, signal,
 }) {
   if (choice === 'own') {
     const visuals = await ownVisuals(own, scenes.length, { sampleAs, seconds });
@@ -180,53 +338,83 @@ export async function gatherVisuals(scenes, {
   const orientation = width < height ? 'portrait' : width > height ? 'landscape' : 'square';
   const used = new Set();
   const cache = new Map();
-  const providers = chain(choice, keys);
+  const down = new Set(); // bu üretimde yanıt vermeyen kaynaklar
   const errors = new Set();
   const out = [];
-  const videoProviders = providers.filter((p) => VIDEOS[p]);
-  if (media !== 'photo' && !videoProviders.length) errors.add('Video klip için Ayarlar bölümüne Pexels veya Pixabay anahtarı ekle; bu kez fotoğraf kullanıldı.');
+  const byAi = media === 'ai' || choice === 'pollinations' || choice.startsWith('agent:');
+  const painter = choice.startsWith('agent:') ? choice : 'pollinations';
+  if (byAi && painter === 'pollinations' && !keys.pollinations) errors.add('Yapay zekâ resmi için Ayarlar’a Pollinations anahtarı ekle; bu kez arşiv görselleri kullanıldı.');
 
-  const find = async (kind, provider, query) => {
-    const key = `${kind}|${provider}|${query}`;
-    if (!cache.has(key)) cache.set(key, await (kind === 'video' ? VIDEOS : PHOTOS)[provider](query, orientation));
+  const find = (type, provider, query) => {
+    const key = `${type}|${provider}|${query}`;
+    if (!cache.has(key)) cache.set(key, (type === 'video' ? VIDEOS : PHOTOS)[provider](query, orientation, type));
     return cache.get(key);
   };
 
-  const pick = async (kind, list, queries) => {
-    for (const provider of list) {
-      for (const q of queries) {
+  const pick = async (type, list, queries) => {
+    for (const q of queries) {
+      for (const provider of list) {
+        if (down.has(provider) || !(type === 'video' ? VIDEOS : PHOTOS)[provider]) continue;
+        let tries = 0;
         try {
-          for (const candidate of await find(kind, provider, q)) {
+          for (const candidate of await find(type, provider, q)) {
+            signal?.throwIfAborted();
             if (!candidate.url || used.has(candidate.url)) continue;
             used.add(candidate.url);
+            tries += 1;
+            if (tries > 3) break;
             try {
-              return await (kind === 'video' ? loadVideo : loadImage)(candidate.url, candidate.credit);
+              if (type !== 'video') return await loadAny(candidate);
+              const url = candidate.resolve ? await candidate.resolve() : candidate.url;
+              if (url) return await loadVideo(url, candidate.credit);
             } catch (err) {
               errors.add(err.message);
             }
           }
         } catch (err) {
+          if (signal?.aborted) throw err;
           errors.add(err.message);
-          break;
+          down.add(provider);
         }
       }
     }
     return null;
   };
 
-  for (let i = 0; i < scenes.length; i += 1) {
+  const base = choice === 'auto' || byAi ? 'auto' : choice;
+  let done = 0;
+  const one = async (i) => {
     signal?.throwIfAborted();
     const wanted = scenes[i].visual || topic;
     const queries = [...new Set([wanted, wanted.split(/\s+/).slice(0, 2).join(' '), wanted.split(/\s+/)[0], topic].filter(Boolean))];
-    const wantVideo = media === 'video' || (media === 'mixed' && i % 2 === 0);
-    let found = wantVideo ? await pick('video', videoProviders, queries) : null;
-    if (!found) found = await pick('photo', providers, queries);
+    let found = null;
+    if (byAi && !down.has('ai') && (painter !== 'pollinations' || keys.pollinations)) {
+      try {
+        found = await drawWithAi(wanted, { choice: painter, width, height, seed: (hash(`${wanted}${i}`) % 1e6) + 1, agents });
+      } catch (err) {
+        errors.add(err.message);
+        if ([401, 402, 403, 429].includes(err.status)) down.add('ai');
+      }
+    }
+    const type = byAi ? 'photo' : sceneType(media, i);
+    const list = (t) => chain(base, keys, { type: t, query: wanted, turn: i, off });
+    if (!found) found = await pick(type, list(type), queries);
+    if (!found && type !== 'photo') found = await pick('photo', list('photo'), queries);
     if (!found) {
       const seed = `${wanted}-${i}`;
       found = { kind: 'image', credit: null, open: () => generated(seed, width, height) };
     }
-    out.push(found);
-    onProgress((i + 1) / scenes.length);
-  }
+    out[i] = found;
+    done += 1;
+    onProgress(done / scenes.length);
+  };
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, scenes.length) }, async () => {
+    while (next < scenes.length) {
+      const i = next;
+      next += 1;
+      await one(i);
+    }
+  }));
   return { visuals: out, errors: [...errors] };
 }

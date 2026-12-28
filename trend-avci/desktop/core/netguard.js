@@ -3,6 +3,8 @@
 // her istek burada izin listesinden, IP denetiminden ve anahtar kurallarından geçer.
 const dns = require('node:dns');
 const net = require('node:net');
+const crypto = require('node:crypto');
+const { AGENT_SECRET } = require('./vault');
 
 const BUILTIN_HOSTS = new Set([
   'www.googleapis.com',
@@ -46,7 +48,17 @@ const BUILTIN_HOSTS = new Set([
   'openrouter.ai',
   'api.openai.com',
   'api.anthropic.com',
+  'api.openverse.org',
+  'cdn.freesound.org',
+  'images-api.nasa.gov',
+  'images-assets.nasa.gov',
+  'api.artic.edu',
+  'www.artic.edu',
+  'api.cartesia.ai',
+  'gen.pollinations.ai',
 ]);
+const JAMENDO = /^([a-z0-9-]{1,40}\.){1,3}jamendo\.com$/; // Openverse'ün gösterdiği müzik dosyaları
+const AZURE = /^[a-z0-9]{3,30}\.tts\.speech\.microsoft\.com$/;
 const WIKIPEDIA = /^[a-z]{2,3}(-[a-z]{2,8})?\.wikipedia\.org$/;
 
 // Her anahtar yalnızca kendi adresine eklenir.
@@ -60,6 +72,9 @@ const AUTH = {
   anthropic: { host: 'api.anthropic.com', path: '/', header: (k) => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01' }) },
   googletts: { host: 'texttospeech.googleapis.com', path: '/v1/', header: (k) => ({ 'x-goog-api-key': k }) },
   elevenlabs: { host: 'api.elevenlabs.io', path: '/', header: (k) => ({ 'xi-api-key': k }) },
+  cartesia: { host: 'api.cartesia.ai', path: '/', header: (k) => ({ authorization: `Bearer ${k}`, 'cartesia-version': '2026-08-14' }) },
+  azure: { hostPattern: AZURE, path: '/cognitiveservices/', header: (k) => ({ 'ocp-apim-subscription-key': k, 'x-microsoft-outputformat': 'riff-24khz-16bit-mono-pcm' }) },
+  pollinations: { host: 'gen.pollinations.ai', path: '/', header: (k) => ({ authorization: `Bearer ${k}` }) },
   pexels: { host: 'api.pexels.com', path: '/', header: (k) => ({ authorization: k }) },
   pixabay: { host: 'pixabay.com', path: '/api/', query: 'key' },
 };
@@ -68,9 +83,24 @@ const ALLOWED_REQUEST_HEADERS = new Set(['content-type', 'accept', 'accept-langu
 const MAX_BODY = 2 * 1024 * 1024;
 // Ses kaydı gönderilen tek adres (ses tanıma ve ses kopyalama) için daha büyük sınır.
 const MAX_MEDIA_BODY = 24 * 1024 * 1024;
-const MEDIA_HOSTS = new Set(['generativelanguage.googleapis.com', 'speech.googleapis.com']);
+const MEDIA_HOSTS = new Set(['generativelanguage.googleapis.com', 'speech.googleapis.com', 'api.groq.com']);
 const MAX_RESPONSE = 40 * 1024 * 1024;
 const USER_AGENT = 'TrendAvci/1.0 (kisisel masaustu uygulamasi)';
+
+// Dosya yükleme (yalnız ses tanıma): alanlar burada güvenli biçimde birleştirilir.
+function multipart(form) {
+  if (!Array.isArray(form) || form.length > 12) throw new NetError('BAD_PARAM', 'Geçersiz istek.');
+  const boundary = `----trend${crypto.randomBytes(16).toString('hex')}`;
+  const safe = (v) => String(v ?? '').replace(/[\r\n"\\]/g, '_').slice(0, 100);
+  const parts = [];
+  for (const f of form) {
+    const file = typeof f.base64 === 'string';
+    parts.push(Buffer.from(`--${boundary}\r\ncontent-disposition: form-data; name="${safe(f.name)}"${file ? `; filename="${safe(f.filename)}"\r\ncontent-type: ${safe(f.type)}` : ''}\r\n\r\n`));
+    parts.push(file ? Buffer.from(f.base64, 'base64') : Buffer.from(String(f.value ?? '')), Buffer.from('\r\n'));
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+  return { body: Buffer.concat(parts), type: `multipart/form-data; boundary=${boundary}` };
+}
 
 class NetError extends Error {
   constructor(code, message) {
@@ -139,7 +169,7 @@ function approvableOrigin(raw) {
 
 function classify(u, approved) {
   if (approved.includes(u.origin)) return { local: isLoopbackHost(u.hostname), approved: true };
-  const builtin = u.protocol === 'https:' && u.port === '' && (BUILTIN_HOSTS.has(u.hostname) || WIKIPEDIA.test(u.hostname));
+  const builtin = u.protocol === 'https:' && u.port === '' && (BUILTIN_HOSTS.has(u.hostname) || WIKIPEDIA.test(u.hostname) || JAMENDO.test(u.hostname) || AZURE.test(u.hostname));
   if (!builtin) throw new NetError('NOT_ALLOWED', `Bu adrese izin verilmedi: ${u.hostname}`);
   return { local: false, approved: false };
 }
@@ -171,14 +201,14 @@ class NetGuard {
 
   applyAuth(u, headers, auth) {
     if (!auth) return;
-    if (auth === 'custom') {
-      const s = this.vault.secret('custom');
+    if (auth === 'custom' || AGENT_SECRET.test(auth)) {
+      const s = this.vault.secret(auth);
       if (s && s.origin === u.origin) headers.authorization = `Bearer ${s.value}`;
       return;
     }
     const rule = Object.hasOwn(AUTH, auth) ? AUTH[auth] : null;
     if (!rule) throw new NetError('BAD_AUTH', 'Bilinmeyen anahtar türü.');
-    if (u.protocol !== 'https:' || u.hostname !== rule.host || u.port !== '' || !u.pathname.startsWith(rule.path)) {
+    if (u.protocol !== 'https:' || !(rule.hostPattern ? rule.hostPattern.test(u.hostname) : u.hostname === rule.host) || u.port !== '' || !u.pathname.startsWith(rule.path)) {
       throw new NetError('BAD_AUTH', 'Anahtar bu adrese gönderilemez.');
     }
     const s = this.vault.secret(auth);
@@ -190,12 +220,14 @@ class NetGuard {
   async fetch(req) {
     this.vault.requireUnlocked();
     const method = req.method === 'POST' ? 'POST' : 'GET';
-    const body = method === 'POST' ? String(req.body ?? '') : null;
+    const form = method === 'POST' && req.form ? multipart(req.form) : null;
+    const body = form ? form.body : method === 'POST' ? String(req.body ?? '') : null;
     const clean = {};
     for (const [k, v] of Object.entries(req.headers || {})) {
       const key = k.toLowerCase();
       if (ALLOWED_REQUEST_HEADERS.has(key) && typeof v === 'string' && !/[\r\n]/.test(v)) clean[key] = v;
     }
+    if (form) clean['content-type'] = form.type;
     const timeoutMs = Math.min(Math.max(Number(req.timeoutMs) || 30000, 1000), 180000);
     let url = parseUrl(req.url);
     const firstOrigin = url.origin;

@@ -1,7 +1,8 @@
 // Mikrofondan kısa kayıt. Uygulama yalnızca ses iznine izin verir.
-export async function startRecording() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const media = new MediaRecorder(stream);
+// raw: ses kopyası için; gürültü süzgeçleri sesin rengini bozduğundan kapatılır.
+export async function startRecording({ raw = false } = {}) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw } });
+  const media = new MediaRecorder(stream, { audioBitsPerSecond: raw ? 192000 : 96000 });
   const chunks = [];
   media.addEventListener('dataavailable', (e) => chunks.push(e.data));
   const done = new Promise((resolve) => {
@@ -20,7 +21,7 @@ export async function startRecording() {
 }
 
 // Tek düğmelik kayıt: bas, konuş, tekrar bas.
-export function recordButton({ label, again = 'Yeniden kaydet', onRecorded, onError, maxSeconds = 60, className = 'small' }) {
+export function recordButton({ label, again = 'Yeniden kaydet', onRecorded, onError, maxSeconds = 60, className = 'small', raw = false }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = className;
@@ -47,7 +48,7 @@ export function recordButton({ label, again = 'Yeniden kaydet', onRecorded, onEr
   button.addEventListener('click', async () => {
     if (active) return finish();
     try {
-      active = await startRecording();
+      active = await startRecording({ raw });
       button.textContent = '■ Kaydı bitir';
       button.classList.add('recording');
       timer = setTimeout(finish, maxSeconds * 1000);

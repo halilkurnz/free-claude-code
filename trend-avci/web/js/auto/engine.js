@@ -7,6 +7,8 @@ import { produce } from '../media/produce.js';
 import { jobs } from '../jobs.js';
 import { call } from '../native.js';
 import { LIMITS, roll, nextPtMidnight } from '../quota.js';
+import { isDull, keywords, alike } from '../sources/score.js';
+import { withTemplate } from '../templates.js';
 
 // Elle arama için kota payı bırakılır.
 export const AUTO_SEARCH_RESERVE = 20;
@@ -17,8 +19,8 @@ const listeners = new Set();
 export const today = (ts = Date.now()) => new Date(ts).toLocaleDateString('sv-SE');
 const hm = (ts) => new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-async function produceItem(item, { signal, onProgress }) {
-  const settings = structuredClone(state.settings);
+async function produceItem(item, { signal, onProgress }, how = 'auto') {
+  const settings = withTemplate(structuredClone(state.settings), how === 'auto' ? state.auto.template : '');
   if (settings.video.voiceEngine === 'record') settings.video.voiceEngine = 'native';
   // Gözetimsiz üretimde kullanıcının dosyaları elde yok; arşiv görselleri kullanılır.
   if (settings.video.visuals === 'own') settings.video.visuals = 'auto';
@@ -109,15 +111,78 @@ export const engine = {
     const a = state.auto;
     const now = deps.now();
     const due = [a.lastRun + a.intervalMin * 60000];
-    if (a.produce && engine.pending() && (a.producedDay !== today(now) || a.producedCount < engine.cap())) {
+    if (a.produce && engine.pending() && engine.inHours(now) && (a.producedDay !== today(now) || a.producedCount < engine.cap())) {
       due.push(Math.max(now + 5000, a.paused.ai || 0));
     }
     if (a.paused.youtube > now) due.push(a.paused.youtube);
     return Math.min(3600000, Math.max(5000, Math.min(...due) - now));
   },
 
+  // Sırada bekleyenler: elle öne alınanlar, sonra puanı yüksek olanlar.
+  waiting() {
+    const a = state.auto;
+    const list = a.queue.filter((id) => state.library.items[id] && !a.processed[id]);
+    const first = a.first || {};
+    const score = (id) => (first[id] ? 1000 + first[id] / 1e13 : 0) + (a.order === 'score' ? state.library.items[id].score || 0 : 0);
+    return a.order === 'score' || Object.keys(first).length ? [...list].sort((x, y) => score(y) - score(x)) : list;
+  },
+
   pending() {
-    return state.auto.queue.find((id) => state.library.items[id] && !state.auto.processed[id]) || null;
+    const a = state.auto;
+    return engine.waiting().find((id) => !a.approve || a.approved?.[id]) || null;
+  },
+
+  // Kuyruğa elle ekleme (Keşfet, Kayıtlar ve benzer öneriler buradan ekler).
+  async enqueue(items) {
+    const a = state.auto;
+    const now = deps.now();
+    remember(items, 'manual');
+    for (const item of items) {
+      delete a.processed[item.id];
+      if (!a.queue.includes(item.id)) a.queue.push(item.id);
+      (a.approved ||= {})[item.id] = now;
+      (a.first ||= {})[item.id] = now;
+    }
+    await save('library');
+    await save('auto');
+    engine.notify();
+  },
+
+  async approve(id) {
+    (state.auto.approved ||= {})[id] = deps.now();
+    await save('auto');
+    if (engine.running) engine.schedule(1000);
+    engine.notify();
+  },
+
+  async skip(id) {
+    state.auto.processed[id] = deps.now();
+    await save('auto');
+    engine.notify();
+  },
+
+  async promote(id) {
+    (state.auto.first ||= {})[id] = deps.now();
+    await save('auto');
+    engine.notify();
+  },
+
+  // Üretim saatleri (örneğin yalnız gece). from === to ise her saat.
+  inHours(ts = deps.now()) {
+    const { hoursFrom: from = 0, hoursTo: to = 24 } = state.auto;
+    if (from % 24 === to % 24) return true;
+    const hour = new Date(ts).getHours();
+    return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+  },
+
+  // Sıkıcı, yasaklı, düşük puanlı ya da daha önce işlenmiş konuya benzeyenler sıraya alınmaz.
+  wants(item, taken) {
+    const a = state.auto;
+    if ((item.score ?? 50) < a.minScore || isDull(item)) return false;
+    const text = `${item.title} ${item.snippet || ''}`.toLocaleLowerCase('tr');
+    if (String(a.block).split(',').map((w) => w.trim().toLocaleLowerCase('tr')).filter(Boolean).some((w) => text.includes(w))) return false;
+    const keys = keywords(item.title);
+    return !taken.some((k) => alike(k, keys));
   },
 
   async tick() {
@@ -141,6 +206,7 @@ export const engine = {
     const a = state.auto;
     const now = deps.now();
     let sources = enabledSources();
+    if (a.sources?.length) sources = sources.filter((s) => a.sources.includes(s));
     if (a.paused.youtube > now) sources = sources.filter((s) => s !== 'youtube');
     roll(state.usage, now);
     if (sources.includes('youtube') && a.topics.length && state.usage.search >= LIMITS.search - AUTO_SEARCH_RESERVE) {
@@ -149,9 +215,14 @@ export const engine = {
       engine.log(`YouTube arama hakkının otomatik mod payı doldu; ${hm(a.paused.youtube)} sonrasında devam edecek.`);
     }
     const results = a.topics.length
-      ? await Promise.all(a.topics.slice(0, 10).map((q) => deps.searchAll({ q, sources, days: 7, sort: 'mixed' })))
+      ? await Promise.all(a.topics.slice(0, 10).map((q) => deps.searchAll({ q, sources, days: a.days || 0, sort: 'attention' })))
       : [await deps.trendingAll({ sources })];
     let fresh = 0;
+    let queued = 0;
+    const taken = [
+      ...state.library.produced.slice(0, 100).map((p) => keywords(p.title)),
+      ...a.queue.filter((id) => state.library.items[id]).map((id) => keywords(state.library.items[id].title)),
+    ];
     for (const res of results) {
       if (res.quota) {
         a.paused.youtube = res.quota.retryAt;
@@ -160,11 +231,18 @@ export const engine = {
       for (const e of res.errors.filter((x) => !res.quota || x.source !== 'youtube')) engine.log(`${e.source}: ${e.message}`);
       const added = remember(res.items, 'auto');
       fresh += added.length;
-      for (const item of added) if (!a.processed[item.id] && !a.queue.includes(item.id)) a.queue.push(item.id);
+      for (const item of added) {
+        if (a.processed[item.id] || a.queue.includes(item.id) || !engine.wants(item, taken)) continue;
+        a.queue.push(item.id);
+        taken.push(keywords(item.title));
+        queued += 1;
+      }
     }
-    a.queue = a.queue.filter((id) => state.library.items[id] && !a.processed[id]).slice(-MAX_QUEUE);
+    a.queue = a.queue.filter((id) => state.library.items[id] && !a.processed[id]);
+    if (a.queue.length > MAX_QUEUE) a.queue = engine.waiting().slice(0, MAX_QUEUE);
+    for (const map of [a.approved ||= {}, a.first ||= {}]) for (const id of Object.keys(map)) if (!a.queue.includes(id)) delete map[id];
     a.lastRun = deps.now();
-    engine.log(`Tarama bitti: ${fresh} yeni içerik kaydedildi.`);
+    engine.log(`Tarama bitti: ${fresh} yeni içerik bulundu, ilgi çekici ${queued} tanesi sıraya alındı.`);
     await save('library');
     await save('auto');
   },
@@ -176,7 +254,7 @@ export const engine = {
       a.producedDay = today(now);
       a.producedCount = 0;
     }
-    if (a.producedCount >= engine.cap() || (a.paused.ai || 0) > now) return;
+    if (a.producedCount >= engine.cap() || (a.paused.ai || 0) > now || !engine.inHours(now)) return;
     const id = engine.pending();
     if (!id) return;
     if (state.settings.ai.provider === 'offline') {
@@ -192,7 +270,7 @@ export const engine = {
       a.processed[id] = deps.now();
       a.producedCount += 1;
       a.failStreak = 0;
-      recordProduced({ title: script.title, result, sourceUrl: item.url });
+      recordProduced({ title: script.title, result, sourceUrl: item.url, script, from: 'auto' });
       engine.log(`Video hazır: ${result.video.name}`);
       await save('library');
     } catch (err) {
@@ -226,8 +304,17 @@ export const engine = {
   },
 };
 
-export function recordProduced({ title, result, sourceUrl }) {
+export function recordProduced({ title, result, sourceUrl, script = null, from = 'studio' }) {
+  const v = state.settings.video;
   state.library.produced.unshift({
+    id: `v${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`,
+    from,
+    folder: result.folder?.path || '',
+    files: [result.video, result.text, result.srt, ...(result.extraSubtitles || [])].map((f) => f.name),
+    tags: (script?.tags || []).slice(0, 15),
+    language: v.language,
+    // Senaryo saklanır: video sonradan yeniden düzenlenebilir.
+    script: script && script.scenes.length <= 60 ? script : null,
     title,
     name: result.video.name,
     path: result.video.path,
@@ -238,4 +325,6 @@ export function recordProduced({ title, result, sourceUrl }) {
     sourceUrl: sourceUrl || '',
   });
   state.library.produced.length = Math.min(state.library.produced.length, 300);
+  state.library.produced.slice(120).forEach((p) => { p.script = null; });
+  return state.library.produced[0];
 }

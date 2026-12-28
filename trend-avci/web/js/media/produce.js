@@ -9,14 +9,16 @@ import { makeLines } from './align.js';
 import { encodeVideo } from './encode.js';
 import { metaText, needsEditing, languageInfo } from '../ai/script.js';
 import { translateLines } from '../ai/translate.js';
+import { wordMarks } from '../ai/timing.js';
+import { prepareMusic } from './music.js';
 
 export const MIN_SECONDS = 61;
 export const STREAM_ABOVE = 240; // saniye: bundan uzun video doğrudan diske yazılır
 const PAD = 0.3;
 const CHUNK = 768 * 1024;
 
-export async function saveBlob(name, blob) {
-  const { id } = await call('file.start', { name });
+export async function saveBlob(name, blob, folder = '') {
+  const { id } = await call('file.start', { name, folder });
   try {
     for (let off = 0; off < blob.size; off += CHUNK) {
       const bytes = new Uint8Array(await blob.slice(off, off + CHUNK).arrayBuffer());
@@ -29,8 +31,8 @@ export async function saveBlob(name, blob) {
   }
 }
 
-export async function openStream(name) {
-  const { id } = await call('file.start', { name });
+export async function openStream(name, folder = '') {
+  const { id } = await call('file.start', { name, folder });
   return {
     async write(bytes, position) {
       for (let off = 0; off < bytes.length; off += CHUNK) {
@@ -42,7 +44,7 @@ export async function openStream(name) {
   };
 }
 
-export const saveText = (name, text) => saveBlob(name, new Blob(['\ufeff', text], { type: 'text/plain' }));
+export const saveText = (name, text, folder = '') => saveBlob(name, new Blob(['\ufeff', text], { type: 'text/plain' }), folder);
 
 // Her sahnenin başlangıç ve bitişi; toplam bir dakikadan kısaysa araya nefes payı eklenir.
 export function buildTimeline(scenes, voice, minSeconds = MIN_SECONDS) {
@@ -80,7 +82,7 @@ export const shapeKey = (v) => `${isPortrait(v)}|${wordsPerLine(v)}`;
 
 export function buildLines(script, voice, v) {
   const portrait = isPortrait(v);
-  return script.scenes.map((s, i) => makeLines(s.narration, voice[i].spans, voice[i].seconds, v.language, portrait, wordsPerLine(v)));
+  return script.scenes.map((s, i) => makeLines(s.narration, voice[i].spans, voice[i].seconds, v.language, portrait, wordsPerLine(v), voice[i].marks));
 }
 
 // Sesi üretir ve altyazı satırlarını sese oturtur. Eşleme ekranı ve video üretimi aynı sonucu kullanır.
@@ -93,8 +95,20 @@ export async function prepareNarration({ script, settings, recordings = [], sign
     onWait: (s) => onProgress(`Ücretsiz sınır: ${s} saniye bekleniyor`, 0),
   });
   onWait(0);
+  let timing = 'pauses';
+  let timingError = '';
+  if (v.captionTiming !== 'pauses' && v.voiceEngine !== 'none' && (await call('secret.list')).groq) {
+    onProgress('Altyazı sözcük sözcük eşleniyor', 1);
+    try {
+      (await wordMarks(voice, v.language, { signal })).forEach((m, i) => { voice[i].marks = m; });
+      timing = 'words';
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      timingError = err.message; // altyazı yine duraklamalara göre eşlenir
+    }
+  }
   signal?.throwIfAborted();
-  return { key: narrationKey(script, v, recordings), shape: shapeKey(v), voice, lines: buildLines(script, voice, v), subs: {}, edited: false };
+  return { key: narrationKey(script, v, recordings), shape: shapeKey(v), voice, lines: buildLines(script, voice, v), subs: {}, edited: false, timing, timingError };
 }
 
 export const isFresh = (prepared, script, settings, recordings) => Boolean(prepared) && prepared.key === narrationKey(script, settings.video, recordings);
@@ -158,6 +172,14 @@ export async function produce({ script, settings, prepared = null, sourceUrl = '
   if (isFresh(prepared, script, settings, recordings)) reshape(prepared, script, v);
   else prepared = await prepareNarration({ script, settings, recordings, signal, onProgress: step('Seslendirme hazırlanıyor', 0.01, 0.16) });
   const { voice } = prepared;
+  if (prepared.timingError) warnings.push(`Altyazı duraklamalara göre eşlendi (sözcük eşleme çalışmadı: ${prepared.timingError})`);
+
+  let sound = { music: 'none' };
+  try {
+    sound = await prepareMusic(v);
+  } catch (err) {
+    warnings.push(`Müzik eklenemedi: ${err.message}`);
+  }
 
   const languages = subLanguages(v);
   for (const language of languages) {
@@ -174,6 +196,7 @@ export async function produce({ script, settings, prepared = null, sourceUrl = '
   const { visuals, errors } = await gatherVisuals(script.scenes, {
     choice: v.visuals, media: v.media, keys, width, height, topic: script.title, own, sampleAs: v.sampleAs,
     seconds: voice.map((x) => x.seconds + 1), signal,
+    off: Object.entries(settings.visualSources || {}).filter(([, on]) => !on).map(([k]) => k), agents: settings.agents,
     onProgress: (p) => onProgress('Görseller toplanıyor', 0.2 + 0.16 * p),
   });
   if (errors.length) warnings.push(`Bazı görseller alınamadı: ${errors[0]}`);
@@ -189,7 +212,7 @@ export async function produce({ script, settings, prepared = null, sourceUrl = '
 
   const mixer = createMixer({
     voice: timeline.scenes.map((s, i) => ({ samples: voice[i].samples, rate: voice[i].rate, start: s.start })),
-    duration: timeline.duration, music: v.music, volume: v.musicVolume,
+    duration: timeline.duration, music: sound.music, volume: v.musicVolume, ...(sound.render ? { render: sound.render } : {}),
   });
   const logo = await decodeLogo(settings.brand.logo);
   const draw = createRenderer({
@@ -199,18 +222,22 @@ export async function produce({ script, settings, prepared = null, sourceUrl = '
 
   const name = baseName(script.title);
   const long = timeline.duration > STREAM_ABOVE;
-  const sink = long ? await openStream(`${name}.mp4`) : null;
+  // Her üretim kendi klasörüne kaydedilir: video, metin ve bütün altyazılar bir arada durur.
+  const folder = await call('file.folder', { name });
+  let sink = null;
   let encoded;
   let video;
   try {
+    if (long) sink = await openStream(`${name}.mp4`, folder.id);
     encoded = await encodeVideo({
       width, height, fps, duration: timeline.duration, mixer, draw, sink, signal, density: long ? 0.085 : 0.13,
       onProgress: (p) => onProgress('Video oluşturuluyor', 0.37 + 0.59 * p),
     });
     onProgress('Dosyalar kaydediliyor', 0.97);
-    video = sink ? await sink.finish() : await saveBlob(`${name}.mp4`, encoded.blob);
+    video = sink ? await sink.finish() : await saveBlob(`${name}.mp4`, encoded.blob, folder.id);
   } catch (err) {
     await sink?.abort();
+    await call('file.dropFolder', { id: folder.id }).catch(() => {});
     throw err;
   } finally {
     draw.close();
@@ -219,18 +246,19 @@ export async function produce({ script, settings, prepared = null, sourceUrl = '
 
   const stem = video.name.replace(/\.mp4$/, '');
   const credits = [...new Map(visuals.filter((i) => i.credit).map((i) => [i.credit.url || i.credit.text, i.credit])).values()];
+  if (sound.credit) credits.push(sound.credit);
   const chapters = timeline.scenes.filter((s) => s.chapter).map((s) => ({ title: s.chapter, start: s.start }));
   const text = await saveText(`${stem}.txt`, metaText({
-    script, credits, sourceUrl, videoName: video.name, seconds: timeline.duration, language: v.language, chapters, music: v.music !== 'none',
-  }));
+    script, credits, sourceUrl, videoName: video.name, seconds: timeline.duration, language: v.language, chapters, music: sound.music !== 'none' && !sound.credit,
+  }), folder.id);
   const offset = Number(v.captionOffset) || 0;
-  const srt = await saveText(`${stem}.srt`, toSrt(timeline.scenes, { offset }));
+  const srt = await saveText(`${stem}.srt`, toSrt(timeline.scenes, { offset }), folder.id);
   const extraSubtitles = [];
   for (const language of languages) {
     if (!prepared.subs[language]) continue;
     placeCues(timeline.scenes, prepared.lines, prepared.subs[language]);
-    extraSubtitles.push(await saveText(`${stem}.${language}.srt`, toSrt(timeline.scenes, { offset, text: (c) => c.sub })));
+    extraSubtitles.push(await saveText(`${stem}.${language}.srt`, toSrt(timeline.scenes, { offset, text: (c) => c.sub }), folder.id));
   }
   onProgress('Hazır', 1);
-  return { video, text, srt, extraSubtitles, blob: encoded.blob, duration: timeline.duration, width, height, codecs: encoded.codecs, warnings, prepared };
+  return { folder: { path: folder.path, name: folder.name }, video, text, srt, extraSubtitles, blob: encoded.blob, duration: timeline.duration, width, height, codecs: encoded.codecs, warnings, prepared };
 }

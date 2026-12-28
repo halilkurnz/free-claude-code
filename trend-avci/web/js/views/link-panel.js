@@ -52,8 +52,8 @@ export function linkPanel(app) {
   } }, h('div', { class: 'searchbar' }, url, go), notes);
 
   paint();
-  return h('details', { class: 'panel link-panel', open: true },
-    h('summary', {}, h('b', {}, '🔗 Video adresinden içerik üret')),
+  return h('section', { class: 'panel link-panel' },
+    h('h2', {}, 'Video adresinden içerik üret'),
     h('p', { class: 'meta' }, 'YouTube, TikTok, Vimeo, Dailymotion ya da başka bir sitedeki videonun adresini yapıştır. Aynı konuda özgün yeni bir video hazırlanır; o videonun görüntüsü, sesi ve cümleleri kopyalanmaz.'),
     form, output);
 }

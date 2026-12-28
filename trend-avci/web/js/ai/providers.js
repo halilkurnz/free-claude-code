@@ -1,6 +1,7 @@
 // Senaryo yazan yapay zekâ sağlayıcıları. Anahtarlar burada görünmez; native katman ekler.
 import { postJson, getJson, HttpError } from '../net.js';
 import { nextPtMidnight } from '../quota.js';
+import { agentText, findAgent } from './agents.js';
 
 export const PROVIDERS = {
   gemini: { label: 'Google Gemini (ücretsiz katman)', key: 'gemini', defaultModel: 'gemini-3.5-flash', keyUrl: 'https://aistudio.google.com/apikey' },
@@ -11,6 +12,16 @@ export const PROVIDERS = {
   custom: { label: 'Kendi sunucum (Ollama, Free Claude Code vb.)', key: 'custom', defaultModel: '' },
   offline: { label: 'Yapay zekâ yok (taslağı kendim doldururum)', defaultModel: '' },
 };
+
+const isAgent = (ai) => String(ai.provider).startsWith('agent:');
+export function providerLabel(ai) {
+  if (!isAgent(ai)) return PROVIDERS[ai.provider]?.label || 'seçilmedi';
+  try {
+    return findAgent(ai.provider, 'text').name;
+  } catch {
+    return 'kayıtlı olmayan ajan';
+  }
+}
 
 export class RateLimit extends Error {
   constructor(message, retryAt) {
@@ -66,6 +77,13 @@ async function anthropic(model, { system, prompt, maxTokens }) {
 }
 
 export async function generate({ ai, system, prompt, json = true, maxTokens = 8192 }) {
+  if (isAgent(ai)) {
+    try {
+      return await agentText(undefined, ai.provider, { system, prompt, maxTokens });
+    } catch (err) {
+      throw rateLimitFrom(err) || err;
+    }
+  }
   const model = modelFor(ai);
   if (ai.provider !== 'offline' && !model) throw new Error('Ayarlarda bir model adı seç.');
   const req = { system, prompt, json, maxTokens };

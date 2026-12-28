@@ -147,9 +147,38 @@ export function chunkShape(portrait, words = 0) {
   return portrait ? [4, 24] : [7, 46];
 }
 
-export function makeLines(text, spans, seconds, locale, portrait, words = 0) {
+const letters = (s) => String(s).toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+
+// marks: ses tanımadan gelen gerçek sözcük zamanları. Yazım küçük farklar içerebileceği için
+// sözcükler, harf sayısına göre oranlanarak eşlenir. Metinler çok farklıysa null döner.
+export function alignMarks(text, marks, locale = 'tr-TR') {
+  const tokens = tokenize(text, locale);
+  const heard = (marks || []).map((m) => ({ n: letters(m.word).length, start: m.start, end: m.end })).filter((m) => m.n && m.end > m.start);
+  const total = heard.reduce((s, m) => s + m.n, 0);
+  const sizes = tokens.map((t) => letters(t).length);
+  const want = sizes.reduce((a, b) => a + b, 0);
+  if (!total || !want || total / want < 0.75 || total / want > 1.3) return null;
+  let k = 0;
+  let passed = 0;
+  const timeAt = (chars, isEnd) => {
+    while (k < heard.length - 1 && (isEnd ? passed + heard[k].n < chars - 1e-6 : passed + heard[k].n <= chars + 1e-6)) { passed += heard[k].n; k += 1; }
+    const m = heard[k];
+    return m.start + (m.end - m.start) * Math.min(1, Math.max(0, (chars - passed) / m.n));
+  };
+  let sum = 0;
+  let last = 0;
+  return tokens.map((token, i) => {
+    const start = Math.max(last, timeAt((sum * total) / want, false));
+    sum += sizes[i];
+    const end = Math.max(start + 0.04, timeAt((sum * total) / want, true));
+    last = end;
+    return { text: token, start, end };
+  });
+}
+
+export function makeLines(text, spans, seconds, locale, portrait, words = 0, marks = null) {
   const [perChunk, maxChars] = chunkShape(portrait, words);
-  return chunkWords(alignWords(text, spans, seconds, locale), perChunk, maxChars);
+  return chunkWords(alignMarks(text, marks, locale) || alignWords(text, spans, seconds, locale), perChunk, maxChars);
 }
 
 // Elle düzeltme: satır başlangıçları değişince sözcükler yeni aralığa yeniden yayılır.

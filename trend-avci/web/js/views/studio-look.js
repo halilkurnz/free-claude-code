@@ -7,7 +7,12 @@ import { VOICE_RATE, deviceVoices, voicesFor, narrate } from '../media/voice.js'
 import { CLOUD, cloudVoices, estimate, hasSpeed } from '../media/cloud-voice.js';
 import { call } from '../native.js';
 import { dimensions, createRenderer, wordsPerLine, CAPTION_FONTS, CAPTION_STYLES } from '../media/render.js';
-import { generated, decodeImage } from '../media/visuals.js';
+import { generated, decodeImage, VISUAL_SOURCES } from '../media/visuals.js';
+import { agentsFor } from '../ai/agents.js';
+import { AZURE_REGIONS, forgetVoices } from '../media/cloud-voice.js';
+import { MUSIC_STYLES } from '../media/audio.js';
+import { saveTemplate, applyTemplate, removeTemplate } from '../templates.js';
+import { musicTab } from './studio-music.js';
 import { stillFrame } from '../media/clips.js';
 import { makeLines } from '../media/align.js';
 import { decodeLogo } from '../media/produce.js';
@@ -15,11 +20,12 @@ import { playButton } from './play-button.js';
 import { hasRecordings } from '../ai/voiceclone.js';
 import { confirmCloneConsent } from './studio-voice.js';
 
-const TABS = [['video', 'Video'], ['visuals', 'Görseller'], ['voice', 'Ses'], ['captions', 'Altyazı'], ['logo', 'Filigran']];
+const TABS = [['visuals', 'Görseller'], ['voice', 'Ses'], ['music', 'Müzik'], ['captions', 'Altyazı'], ['video', 'Biçim'], ['logo', 'Filigran']];
 const MAX_OWN = 40;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const percent = (x) => `%${x}`;
-let openTab = 'video';
+let openTab = 'visuals';
+const VOICE_NAMES = { native: 'Cihaz sesi', clone: 'Kendi sesinin kopyası', record: 'Kendi okuman', none: 'Sessiz' };
 
 export async function resizeLogo(file) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Filigran için PNG, JPG veya WEBP dosyası seç.');
@@ -219,8 +225,6 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
       field('Kare hızı', pickSetting([['24', '24'], ['30', '30']], 'fps')),
       field('Görsel yerleşimi', pickSetting([['cover', 'Ekranı doldur (kırparak)'], ['contain', 'Tamamını göster (bulanık arka plan)']], 'fit')),
       field('Hareket / yakınlaştırma', range(v, 'zoom', 0, 250, 10, percent)),
-      field('Müzik', pickSetting([['calm', 'Sakin'], ['energetic', 'Hareketli'], ['none', 'Müzik yok']], 'music')),
-      field('Müzik düzeyi', range(v, 'musicVolume', 0, 60, 5, percent)),
       toggle('Girişte ve bölüm başlarında büyük başlık yazısı', v().headline !== false, (x) => set('headline', x)),
       toggle('Üstte ilerleme çubuğu', v().progressBar !== false, (x) => set('progressBar', x)));
   }
@@ -241,16 +245,26 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
         paintPreview();
       },
     });
-    const note = v().visuals === 'own' ? 'Eklediğin dosyalar sahnelere sırayla dağıtılır. Uzun bir videodan her sahne için farklı bir an alınır.'
-      : v().media === 'photo' ? 'Fotoğraflar ücretsiz lisanslı arşivlerden alınır ve kaynakları metin dosyasına yazılır.'
-        : 'Video klipler Pexels veya Pixabay’den alınır (Ayarlar’a ücretsiz anahtar ekle). Klip bulunamayan sahnede fotoğraf kullanılır.';
+    const own = v().visuals === 'own';
+    const drawn = v().visuals === 'generated';
+    const painters = agentsFor('image').map((x) => [`agent:${x.id}`, `Ajan: ${x.name}`]);
+    const sources = h('div', { class: 'source-status' });
+    if (!own && !drawn) call('secret.list').then((keys) => fill(sources, h('h3', {}, 'Kullanılacak kaynaklar'), VISUAL_SOURCES.filter(([id]) => id !== 'pollinations' || v().media === 'ai').map(([id, name, key, gives]) => {
+      const ready = !key || keys[key];
+      const on = state.settings.visualSources[id] !== false;
+      return h('div', { class: 'source-line' },
+        ready ? toggle(name, on, (x) => { state.settings.visualSources[id] = x; persist(); }) : h('span', { class: 'off-name' }, name),
+        h('span', { class: 'meta' }, gives),
+        h('span', { class: `tag ${ready ? 'good' : ''}` }, !key ? 'Anahtarsız, hazır' : ready ? 'Anahtarı kayıtlı' : 'Ücretsiz anahtar ister'));
+    }))).catch((e) => toast(e.message, 'error'));
     return h('div', { class: 'stack' },
       h('div', { class: 'form-grid' },
-        field('Görsel kaynağı', pickSetting([['auto', 'Otomatik (ücretsiz arşivler)'], ['own', 'Kendi resim ve videolarım'], ['commons', 'Wikimedia Commons (yalnız fotoğraf)'], ['pexels', 'Pexels (anahtar gerekir)'], ['pixabay', 'Pixabay (anahtar gerekir)'], ['generated', 'İnternetten alma, programda üret']], 'visuals', 'look', paintTab)),
-        v().visuals === 'own' ? field('Videolarımdan ne alınsın?', pickSetting([['clip', 'Kısa klipler'], ['frame', 'Kareler (resim olarak)'], ['mixed', 'Karışık']], 'sampleAs'))
-          : field('Görsel türü', pickSetting([['photo', 'Resim'], ['video', 'Kısa video klip'], ['mixed', 'Karışık (klip + resim)']], 'media', 'look', paintTab))),
-      v().visuals === 'own' ? [field('Dosya ekle', add, 'Yalnızca kullanma hakkın olan görüntüleri ekle.'), list] : null,
-      h('p', { class: 'hint' }, note));
+        field('Görseller nereden gelsin?', pickSetting([['auto', 'Otomatik: bütün ücretsiz arşivler'], ['own', 'Kendi resim ve videolarım'], ...painters, ['generated', 'İnternetten alma, programda çiz'],
+          ...VISUAL_SOURCES.filter(([id]) => id !== 'pollinations').map(([id, name]) => [id, `Yalnız ${name}`])], 'visuals', 'look', paintTab)),
+        own ? field('Videolarımdan ne alınsın?', pickSetting([['clip', 'Kısa klipler'], ['frame', 'Kareler (resim olarak)'], ['mixed', 'Karışık']], 'sampleAs')) : null,
+        own || drawn || v().visuals.startsWith('agent:') ? null : field('Görsel türü', pickSetting([['variety', 'Zengin karışım (önerilen)'], ['photo', 'Fotoğraf'], ['video', 'Kısa video klip'], ['mixed', 'Klip ve fotoğraf'], ['illustration', 'Çizim ve illüstrasyon'], ['art', 'Tablo ve sanat eseri'], ['ai', 'Yapay zekâ resmi']], 'media', 'look', paintTab), 'Zengin karışımda her sahne farklı türde görüntü alır.')),
+      own ? [field('Dosya ekle', add, 'Yalnız kullanma hakkın olan görüntüleri ekle. Dosyalar sahnelere sırayla dağıtılır.'), list] : sources,
+      own || drawn ? null : h('p', { class: 'hint' }, 'Bulunamayan görselin yerine başka kaynak denenir. Kaynak ve lisanslar videonun yanındaki metin dosyasına yazılır; CC BY görsellerde bu satırları açıklamaya eklemelisin.'));
   }
 
   function voiceTab() {
@@ -261,7 +275,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
     if (cloud) {
       const holder = h('select', { 'aria-label': `${cloud.short} sesi`, onChange: (e) => set(cloud.voiceKey, e.target.value, 'voice') }, h('option', { value: '' }, 'Yükleniyor…'));
       const say = (text) => fill(holder, h('option', { value: '' }, text));
-      const paintNote = (hasKey) => fill(cloudNote, hasKey ? '' : h('b', {}, `Önce Ayarlar’a ${cloud.short} anahtarını ekle. `), cloud.note, ' ', costText());
+      const paintNote = (hasKey) => fill(cloudNote, hasKey ? '' : h('b', {}, `Önce Ayarlar → Servisler bölümüne ${cloud.short} anahtarını ekle. `), cloud.note, ' ', cloud.models.some((m) => m[2]) ? costText() : '');
       call('secret.list').then(async (keys) => {
         const hasKey = Boolean(keys[cloud.key]);
         paintNote(hasKey);
@@ -275,6 +289,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
       voiceField = [
         field('Model', pickSetting(cloud.models.map(([id, name]) => [id, name]), cloud.modelKey, 'voice', paintTab)),
         field(`${cloud.short} sesi`, holder),
+        engine === 'azure' ? field('Azure bölgesi', select(AZURE_REGIONS.map((x) => [x, x]), v().azureRegion, async (x) => { forgetVoices(); await set('azureRegion', x, 'voice'); paintTab(); }), 'Azure’da kaynağı hangi bölgede açtıysan onu seç.') : null,
       ];
     }
     if (engine === 'native') {
@@ -307,7 +322,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
           label: id === 'gemini' ? name : `${c.short} ${name}`,
           load: async () => (await narrate([{ narration: sampleText() }], { ...v(), voiceEngine: id, [c.modelKey]: model }))[0].samples,
         }))),
-        ready.length ? null : h('span', { class: 'hint' }, 'Yapay zekâ modellerini de duymak için Ayarlar’a Gemini, ElevenLabs veya Google Cloud anahtarı ekle.'));
+        ready.length ? null : h('span', { class: 'hint' }, 'Yapay zekâ modellerini de duymak için Ayarlar → Servisler bölümünden bir ses anahtarı ekle.'));
     };
     const compare = h('details', { onToggle: () => { if (compare.open) paintCompare().catch((e) => toast(e.message, 'error')); } },
       h('summary', {}, 'Ses modellerini karşılaştır'),
@@ -334,17 +349,18 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
           paintTab();
         })),
         field('Ağız / üslup', pickSetting((DIALECTS[v().language] || ['']).map((d) => [d, d || 'Standart']), 'dialect', 'voice'), 'Yazım dilini etkiler; cihaz sesleri şiveyi taklit etmez.'),
-        field('Seslendirme', select([['native', 'Cihaz sesi (ücretsiz, çevrimdışı)'], ...Object.entries(CLOUD).map(([id, c]) => [id, c.label]), ['clone', 'Kendi sesimin yapay zekâ kopyası'], ['record', 'Her sahneyi kendim okuyacağım'], ['none', 'Sessiz (yalnız altyazı)']], engine, async (x) => {
+        field('Seslendirme', select([['native', 'Cihaz sesi (anahtarsız, çevrimdışı)'], ...Object.entries(CLOUD).map(([id, c]) => [id, `${c.label} (anahtar ister)`]), ...agentsFor('voice').map((x) => [`agent:${x.id}`, `Ajan: ${x.name}`]), ['clone', 'Kendi sesimin yapay zekâ kopyası'], ['record', 'Her sahneyi kendim okuyacağım'], ['none', 'Sessiz (yalnız altyazı)']], engine, async (x) => {
           if (x === 'clone' && !(await confirmCloneConsent())) return paintTab();
           await set('voiceEngine', x, 'engine');
           return paintTab();
         })),
         voiceField,
-        engine === 'native' || engine === 'clone' || (cloud && hasSpeed(v())) ? field('Konuşma hızı', range(v, 'rate', 0.7, 1.4, 0.05, (x) => `${Number(x).toFixed(2)}×`, 'voice')) : null,
+        engine === 'native' || engine === 'clone' || engine.startsWith('agent:') || (cloud && hasSpeed(v())) ? field('Konuşma hızı', range(v, 'rate', 0.7, 1.4, 0.05, (x) => `${Number(x).toFixed(2)}×`, 'voice')) : null,
+        engine === 'clone' ? field('Üretim biçimi', pickSetting([['group', 'Dengeli (daha az istek)'], ['scene', 'Sahne sahne (en doğru, daha çok istek)']], 'voiceCare', 'voice'), 'Cümleler karışıyor ya da kesiliyorsa “Sahne sahne” seç.') : null,
         engine === 'native' ? field('Ses perdesi', range(v, 'pitch', 0.7, 1.4, 0.05, (x) => Number(x).toFixed(2), 'voice')) : null),
       cloud ? cloudNote : null,
       h('div', { class: 'row wrap' }, listen,
-        h('button', { type: 'button', class: 'open-my-voice', onClick: onMyVoice }, '🎙 Kendi sesim (kaydet ve dene)')),
+        h('button', { type: 'button', class: 'open-my-voice', onClick: onMyVoice }, 'Kendi sesim (kaydet ve dene)')),
       compare);
   }
 
@@ -363,6 +379,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
     return h('div', { class: 'stack' },
       toggle('Altyazıyı videoya yaz', v().captions, (x) => set('captions', x)),
       h('p', { class: 'hint' }, 'Videoya yazılan altyazı izleyen tarafından kapatılamaz. Kapatılabilir altyazı için videoyu altyazısız üret ve yanındaki SRT dosyasını yükle (YouTube’da “Altyazılar” bölümü).'),
+      field('Altyazı zamanlaması', pickSetting([['words', 'Sözcük sözcük (Groq anahtarı varsa)'], ['pauses', 'Duraklamalara göre (anahtarsız)']], 'captionTiming', 'shape'), 'Groq anahtarı ücretsizdir. Seçiliyse üretilen ses, zamanları bulmak için Groq’a gönderilir. Anahtar yoksa duraklamalar kullanılır.'),
       h('h3', {}, 'Biçim'),
       presets,
       h('div', { class: 'form-grid' },
@@ -437,7 +454,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
       toggle('Marka adını videonun sol üstüne yaz', brand().watermark, (x) => { brand().watermark = x; persist(); }));
   }
 
-  const BUILDERS = { video: videoTab, visuals: visualsTab, voice: voiceTab, captions: captionsTab, logo: logoTab };
+  const BUILDERS = { music: () => musicTab({ range, onChange: () => onChange('music') }), video: videoTab, visuals: visualsTab, voice: voiceTab, captions: captionsTab, logo: logoTab };
 
   const tabs = h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([key, label]) => h('button', {
     type: 'button', role: 'tab', dataset: { tab: key },
@@ -453,8 +470,32 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
     fill(body, BUILDERS[openTab]());
   }
 
+  // --- Şablonlar: sevdiğin ayarları adlandırıp tek seçimle geri getir ---
+  const templateBar = h('div', { class: 'template-bar' });
+  function paintTemplates(chosen = '') {
+    const list = state.settings.templates;
+    const name = h('input', { type: 'text', maxLength: 40, placeholder: 'Şablon adı', 'aria-label': 'Şablon adı' });
+    const run = (task) => task().catch((e) => toast(e.message, 'error'));
+    fill(templateBar,
+      list.length ? select([['', 'Şablon uygula…'], ...list.map((t) => [t.id, t.name])], chosen, (id) => id && run(async () => {
+        await applyTemplate(id);
+        paintTemplates(id);
+        paintTab();
+        paintPreview();
+        onChange('engine');
+        toast('Şablon uygulandı.');
+      }), { 'aria-label': 'Şablon uygula' }) : null,
+      chosen ? h('button', { type: 'button', class: 'ghost small danger', onClick: () => run(async () => { await removeTemplate(chosen); paintTemplates(); }) }, 'Şablonu sil') : null,
+      h('details', {}, h('summary', {}, 'Bu ayarları şablon olarak kaydet'), h('form', { class: 'searchbar', onSubmit: (e) => {
+        e.preventDefault();
+        run(async () => { await saveTemplate(name.value); toast('Şablon kaydedildi.'); paintTemplates(); });
+      } }, name, h('button', { type: 'submit' }, 'Kaydet'))));
+  }
+  paintTemplates();
+
   panel.append(
     h('h2', {}, '3. Görünüm ve ses'),
+    templateBar,
     h('div', { class: 'look' },
       h('div', { class: 'look-options' }, tabs, body),
       h('div', { class: 'look-preview' }, canvas,
@@ -465,6 +506,13 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
 
   return {
     element: panel,
+    // Üretmeden önce tek bakışta seçili ayarlar.
+    summary() {
+      const x = v();
+      const voice = VOICE_NAMES[x.voiceEngine] || CLOUD[x.voiceEngine]?.label || 'Kendi ajanın';
+      const music = { none: 'müzik yok', track: `müzik: ${x.musicTrack?.title || ''}`, favorites: 'sık kullandığın müziklerden biri', own: 'kendi müziğin' }[x.music] || `müzik: ${MUSIC_STYLES.find(([id]) => id === x.music)?.[1] || ''}`;
+      return `Seçimlerin: ${x.format}, ${String(x.quality) === '2160' ? '4K' : `${x.quality}p`} · ${voice} · ${music} · altyazı ${x.captions ? 'videoda' : 'yalnız dosyada'}.`;
+    },
     refresh: paintPreview,
     rebuild() { paintTab(); paintPreview(); },
     close() {

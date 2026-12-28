@@ -4,7 +4,8 @@ import { call } from '../native.js';
 import { state, save } from '../store.js';
 import { jobs } from '../jobs.js';
 import { makeScript } from '../ai/make.js';
-import { PROVIDERS } from '../ai/providers.js';
+import { providerLabel } from '../ai/providers.js';
+import { ideasBox } from './library.js';
 import { LONG_MINUTES } from '../ai/long.js';
 import { MAX_SCENES, countWords, draft, metaText, needsEditing, languageInfo } from '../ai/script.js';
 import { produce, saveText, baseName } from '../media/produce.js';
@@ -19,7 +20,7 @@ import { myVoicePanel } from './studio-myvoice.js';
 
 const empty = () => ({
   topic: '', mode: 'original', item: null, script: null, recordings: [], own: [], prepared: null, result: null,
-  writing: null, autoWrite: false, open: new Set([0]),
+  writing: null, autoWrite: false, open: new Set([0]), step: 0,
 });
 let studio = empty();
 let repaint = () => {};
@@ -40,10 +41,10 @@ export function resetStudio() {
   repaint = () => {};
 }
 
-export function openStudio({ topic = '', item = null, mode = 'original', write = false }) {
+export function openStudio({ topic = '', item = null, mode = 'original', write = false, script = null }) {
   resetStudio();
   page = 'video';
-  Object.assign(studio, { topic: topic || item?.title || '', item, mode, autoWrite: write });
+  Object.assign(studio, { topic: topic || item?.title || '', item, mode, autoWrite: write, script: script && structuredClone(script), step: script ? 1 : 0 });
 }
 
 export function studioView(app) {
@@ -117,11 +118,12 @@ export function studioView(app) {
         onClick: () => {
           if (!studio.topic.trim()) return topicInput.focus();
           setScript(draft(studio.topic.trim()));
-          return paintScript();
+          paintScript();
+          return showStep(1);
         },
       }, 'Boş taslak')),
     studio.item?.url ? h('p', { class: 'hint' }, `Esin kaynağı: ${studio.item.title}`) : null,
-    h('p', { class: 'hint' }, `Yazan: ${PROVIDERS[state.settings.ai.provider]?.label || 'seçilmedi'} · Ayarlar’dan değiştirilebilir.`));
+    h('p', { class: 'hint' }, `Yazan: ${providerLabel(state.settings.ai)} · Ayarlar’dan değiştirilebilir.`));
 
   function setScript(script) {
     studio.script = script;
@@ -148,6 +150,7 @@ export function studioView(app) {
     writeButton.disabled = true;
     rememberSearch('studio', current.topic).catch(() => {});
     paintWriting();
+    showStep(1);
     try {
       const script = await makeScript({
         item: current.item, topic: current.topic, mode: current.mode, signal: controller.signal,
@@ -162,6 +165,7 @@ export function studioView(app) {
       current.writing = null;
       writeButton.disabled = false;
       repaint();
+      if (current === studio && !current.script) showStep(0);
     }
     return undefined;
   }
@@ -258,6 +262,7 @@ export function studioView(app) {
 
   function paintScript() {
     if (studio.writing) return paintWriting(writingStatus.textContent || undefined);
+    paintSteps();
     const script = studio.script;
     scriptBox.hidden = !script;
     clear(scriptBox);
@@ -320,7 +325,8 @@ export function studioView(app) {
       current.prepared = result.prepared;
       if (current.result?.url) URL.revokeObjectURL(current.result.url);
       current.result = { ...result, url: result.blob ? URL.createObjectURL(result.blob) : '', blob: null, prepared: null };
-      recordProduced({ title: script.title, result, sourceUrl: current.item?.url });
+      const saved = recordProduced({ title: script.title, result, sourceUrl: current.item?.url, script });
+      current.result.record = saved;
       await save('library');
       toast(`Video hazır: ${result.video.name}`);
       repaint();
@@ -348,10 +354,12 @@ export function studioView(app) {
       r.url ? h('video', { controls: true, src: r.url, class: 'result-video' })
         : h('p', { class: 'hint' }, 'Uzun video doğrudan dosyaya yazıldı; klasörden açıp izleyebilirsin.'),
       h('p', { class: 'hint' }, `${r.width}×${r.height} · ${clock(r.duration)} · ${r.video.name}`),
-      h('p', { class: 'hint' }, `Aynı yere başlık, etiket ve açıklama içeren “${r.text.name}” ve altyazı dosyası “${r.srt.name}” kaydedildi.`
+      h('p', { class: 'hint' }, `Hepsi “${r.folder.name}” klasöründe: video, paylaşım metni (${r.text.name}) ve altyazı (${r.srt.name}).`
         + (r.extraSubtitles.length ? ` Diğer diller: ${r.extraSubtitles.map((f) => f.name).join(', ')}.` : '')),
       h('div', { class: 'row wrap' },
-        android ? [openButton(r.video, 'Videoyu paylaş'), openButton(r.text, 'Metni paylaş'), openButton(r.srt, 'Altyazıyı paylaş')] : openButton(r.video, 'Klasörde göster')));
+        android ? [openButton(r.video, 'Videoyu paylaş'), openButton(r.text, 'Metni paylaş'), openButton(r.srt, 'Altyazıyı paylaş')] : [openButton(r.folder, 'Klasörü göster'), h('button', { type: 'button', onClick: () => call('file.play', { path: r.video.path }).catch((e) => toast(e.message, 'error')) }, 'Videoyu oynat')],
+        h('button', { type: 'button', class: 'ghost', onClick: () => { resetStudio(); app.go('studio'); } }, 'Yeni videoya başla')),
+      r.record ? [h('h3', {}, 'Bundan sonra ne yapabilirsin?'), ideasBox({ id: r.record.id, title: r.record.title, tags: r.record.tags, app })] : null);
   }
 
   repaint = () => {
@@ -363,18 +371,49 @@ export function studioView(app) {
 
   // --- Üst sekmeler ve adım çubuğu ---
   const videoPage = h('div', { class: 'studio-page' });
-  const pageTabs = h('div', { class: 'tabs studio-tabs', role: 'tablist' }, [['video', '🎬 Video hazırla'], ['voice', '🎙 Kendi sesim']].map(([key, label]) => h('button', {
+  const pageTabs = h('div', { class: 'tabs studio-tabs', role: 'tablist' }, [['video', 'Video hazırla'], ['voice', 'Kendi sesim']].map(([key, label]) => h('button', {
     type: 'button', role: 'tab', dataset: { page: key }, onClick: () => showPage(key),
   }, label)));
-  const goTo = (element, name) => {
-    if (element.hidden) return toast(`Önce ${name}.`);
-    return element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-  const resultOrProduce = h('section', { class: 'panel' }, h('h2', {}, '5. Üret'), h('p', { class: 'hint' }, 'Video bilgisayarında veya telefonunda oluşturulur. İşlem birkaç dakika (uzun videoda daha fazla) sürebilir; bu sırada diğer ekranları kullanabilirsin.'), produceButton);
-  const steps = h('nav', { class: 'steps', 'aria-label': 'Adımlar' }, [
-    ['1 Konu', topicForm], ['2 Senaryo', scriptBox, 'senaryo yaz'], ['3 Görünüm ve ses', look.element], ['4 Ses–altyazı eşleme', sync.element], ['5 Üret', resultOrProduce],
-  ].map(([label, element, need]) => h('button', { type: 'button', class: 'chip', onClick: () => goTo(element, need) }, label)));
-  videoPage.append(steps, topicForm, scriptBox, look.element, sync.element, resultOrProduce, resultBox);
+  const settingsNote = h('p', { class: 'hint' });
+  const resultOrProduce = h('section', { class: 'panel' }, h('h2', {}, '5. Üret'), settingsNote,
+    h('p', { class: 'hint' }, 'Video bilgisayarında oluşturulur; birkaç dakika sürebilir. Bu sırada diğer ekranları kullanabilirsin.'), produceButton);
+
+  // Her adım kendi sayfasında: ekranda yalnız o an gerekenler görünür.
+  const STEPS = [['Konu', [topicForm]], ['Senaryo', [scriptBox]], ['Görünüm ve ses', [look.element]], ['Altyazı eşleme', [sync.element]], ['Üret', [resultOrProduce, resultBox]]];
+  const pages = STEPS.map(([, items]) => h('div', { class: 'stack' }, items));
+  const stepBar = h('nav', { class: 'steps', 'aria-label': 'Adımlar' }, STEPS.map(([label], i) => h('button', { type: 'button', class: 'step', onClick: () => showStep(i) }, h('span', { class: 'step-no' }, String(i + 1)), label)));
+  const back = h('button', { type: 'button', class: 'ghost', onClick: () => showStep(studio.step - 1) }, '← Geri');
+  const next = h('button', { type: 'button', class: 'primary', onClick: () => showStep(studio.step + 1) });
+  const skipToEnd = h('button', { type: 'button', class: 'ghost', onClick: () => showStep(4) }, 'Ayarlar uygun, üretime geç');
+  const ready = () => Boolean(studio.script || studio.writing);
+
+  function paintSteps() {
+    const at = studio.step;
+    pages.forEach((p, i) => { p.hidden = i !== at; });
+    [...stepBar.children].forEach((b, i) => {
+      b.classList.toggle('on', i === at);
+      b.classList.toggle('done', i < at);
+      b.disabled = i > 0 && !ready();
+      if (i === at) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    back.hidden = at === 0;
+    next.hidden = at === 0 || at === STEPS.length - 1;
+    next.disabled = !studio.script;
+    next.textContent = at < STEPS.length - 1 ? `Devam: ${STEPS[at + 1][0]} →` : '';
+    skipToEnd.hidden = at !== 1 || !studio.script;
+    if (at === 4) settingsNote.textContent = look.summary();
+  }
+
+  function showStep(i) {
+    if (i > 0 && !ready()) return toast('Önce konu yazıp senaryo oluştur ya da boş taslak aç.');
+    stopPlayback();
+    studio.step = i;
+    paintSteps();
+    root.closest('.main')?.scrollTo({ top: 0 });
+    if (i === 2) look.refresh();
+    return undefined;
+  }
+  videoPage.append(stepBar, ...pages, h('div', { class: 'step-nav' }, back, h('span', { class: 'grow' }), skipToEnd, next));
 
   function showPage(key) {
     page = key;
@@ -392,6 +431,7 @@ export function studioView(app) {
   paintLength();
   paintScript();
   paintResult();
+  paintSteps();
   showPage(page);
   root.append(
     h('header', { class: 'view-head' }, h('h1', {}, 'Stüdyo'),
