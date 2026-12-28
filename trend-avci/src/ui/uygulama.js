@@ -52,6 +52,7 @@ async function guncelle(ad, veri, basari) {
   const y = await dene(() => cagir(ad, veri), basari);
   if (y) durum = y;
   if (durum) ciz();
+  if (y && ad === 'anahtarYaz') sesleriGetir();
   return Boolean(y);
 }
 
@@ -65,8 +66,9 @@ async function kilitGoster() {
   aramaNo++;
   clearInterval(beklemeSayaci);
   // Kilitliyken eski içerik ekranın arkasında bile kalmaz.
-  for (const id of ['sonuclar', 'kayit-liste', 'gecmis', 'hatalar', 'arama-durum', 'rss-liste', 'anahtarlar', 'kaynaklar']) $(id).replaceChildren();
-  for (const i of document.querySelectorAll('input:not([type=checkbox])')) i.value = '';
+  for (const id of ['sonuclar', 'kayit-liste', 'gecmis', 'hatalar', 'arama-durum', 'rss-liste', 'anahtarlar', 'kaynaklar', 'ses-durum']) $(id).replaceChildren();
+  for (const i of document.querySelectorAll('input:not([type=checkbox], [type=range]), textarea')) i.value = '';
+  sesleriTemizle();
   $('uygulama').hidden = true;
   $('bildirim').hidden = true;
   kasaVar = (await window.trend.cagir('kasaDurumu')).sonuc?.var ?? true;
@@ -130,6 +132,9 @@ function hazirla() {
     $(id).replaceChildren(...kodlar.map((k) => el('option', { value: k, textContent: adlar(tur).of(k) })));
   doldur('ulke', durum.ulkeler, 'region');
   doldur('dil', durum.diller, 'language');
+  doldur('ses-dil', durum.sesDilleri, 'language');
+  $('ses-motor').replaceChildren(...[...durum.motorlar, CIHAZ].map((m) => el('option', { value: m.kimlik, textContent: m.ad })));
+  motorDegisti();
   $('arama-durum').textContent = 'Bir konu arayın ya da trendleri getirin.';
   ciz();
 }
@@ -156,6 +161,7 @@ function ciz() {
   kayitCiz();
   anahtarCiz();
   rssCiz();
+  sesBilgiCiz();
 }
 
 function kart(o, kayitli) {
@@ -263,6 +269,157 @@ $('arama-form').addEventListener('submit', (o) => {
 $('trendler').addEventListener('click', () => ara(''));
 for (const id of ['ulke', 'dil']) $(id).addEventListener('change', () => guncelle('ayarla', { [id]: $(id).value }));
 
+// ---------- Seslendirme ----------
+const CIHAZ = { kimlik: 'cihaz', ad: 'Bu bilgisayarın sesleri (ücretsiz)', anahtar: null, uslup: false, hiz: [0.5, 1.5], modeller: [],
+  not: 'İnternete hiçbir şey gönderilmez. Şimdilik yalnız dinlenir, dosyaya kaydedilmez.' };
+let sesler = [];
+let sesAdresleri = [];
+let sesIstegi = 0;
+let sesUretiliyor = false;
+const motorAl = () => [...durum.motorlar, CIHAZ].find((m) => m.kimlik === $('ses-motor').value);
+const modelAl = () => motorAl().modeller.find((m) => m.kimlik === $('ses-model').value);
+const anahtarVar = (m) => !m.anahtar || durum.anahtarlar.find((a) => a.kimlik === m.anahtar).var;
+
+function sesleriTemizle() {
+  speechSynthesis.cancel();
+  sesIstegi++;
+  sesler = [];
+  for (const a of $('ses-liste').querySelectorAll('audio')) a.pause();
+  $('ses-liste').replaceChildren();
+  sesAdresleri.forEach((a) => URL.revokeObjectURL(a));
+  sesAdresleri = [];
+  $('ses-dur').hidden = true;
+}
+
+function motorDegisti() {
+  const m = motorAl();
+  speechSynthesis.cancel();
+  $('ses-model').replaceChildren(...(m.modeller.length ? m.modeller : [{ kimlik: '', ad: 'Windows sesi' }])
+    .map((x) => el('option', { value: x.kimlik, textContent: x.ad })));
+  $('uslup-alani').hidden = !m.uslup;
+  if (m.hiz) [$('ses-hiz').min, $('ses-hiz').max, $('ses-hiz').value] = [...m.hiz, 1];
+  hizYaz();
+  sesleriGetir();
+}
+
+function cihazSesleri() {
+  const dil = $('ses-dil').value;
+  return speechSynthesis.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith(dil)).map((v) => ({ kimlik: v.voiceURI, ad: v.name, model: null }));
+}
+
+async function sesleriGetir() {
+  const no = ++sesIstegi;
+  const m = motorAl();
+  sesler = [];
+  sesSecenekCiz('');
+  if (m === CIHAZ) sesler = cihazSesleri();
+  else if (anahtarVar(m)) {
+    $('ses-durum').textContent = 'Sesler getiriliyor…';
+    let mesaj = '';
+    try {
+      const y = await cagir('sesListesi', { motor: m.kimlik, dil: $('ses-dil').value });
+      if (no === sesIstegi) sesler = y;
+    } catch (e) {
+      mesaj = `Sesler alınamadı: ${e.message}`;
+    }
+    if (no !== sesIstegi || !durum) return;
+    $('ses-durum').textContent = mesaj;
+  }
+  sesSecenekCiz();
+}
+
+function sesSecenekCiz(bos) {
+  const uygun = sesler.filter((s) => !s.model || s.model === $('ses-model').value);
+  $('ses-ses').replaceChildren(...(uygun.length ? uygun.map((s) => el('option', { value: s.kimlik, textContent: s.ad }))
+    : [el('option', { value: '', textContent: bos ?? 'Ses yok' })]));
+  sesBilgiCiz();
+}
+
+function hizYaz() {
+  $('hiz-yazi').textContent = Number($('ses-hiz').value).toLocaleString('tr', { minimumFractionDigits: 2 });
+}
+
+function sesBilgiCiz() {
+  const m = motorAl();
+  const model = modelAl();
+  const n = $('ses-metin').value.trim().length;
+  const hazir = anahtarVar(m);
+  $('hiz-alani').hidden = !m.hiz || Boolean(model?.hizYok);
+  const parca = [m.not];
+  if (!hazir) parca.unshift(`Önce Ayarlar bölümünden ${m.anahtarAdi} anahtarını girin.`);
+  else if (m === CIHAZ && !sesler.length) parca.unshift('Bu dilde yüklü ses yok. Windows Ayarları, Zaman ve dil, Konuşma bölümünden ekleyebilirsiniz.');
+  if (n) {
+    const sn = Math.round(n / 14);
+    parca.push(`${n.toLocaleString('tr')} karakter, yaklaşık ${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')} dakika.`);
+    if (model) parca.push(`Ücretsiz hak dışında yaklaşık ${((model.dolarBin * n) / 1000).toLocaleString('tr', { maximumSignificantDigits: 2 })} ABD doları.`);
+  }
+  $('ses-bilgi').textContent = parca.join(' ');
+  $('ses-uret').disabled = sesUretiliyor || !hazir || !$('ses-ses').value;
+}
+
+function cihazlaOku(metin) {
+  const ses = speechSynthesis.getVoices().find((v) => v.voiceURI === $('ses-ses').value);
+  speechSynthesis.cancel();
+  const o = new SpeechSynthesisUtterance(metin);
+  o.voice = ses;
+  o.lang = ses.lang;
+  o.rate = Number($('ses-hiz').value);
+  const bitti = () => ($('ses-dur').hidden = true);
+  o.onend = o.onerror = bitti;
+  $('ses-dur').hidden = false;
+  speechSynthesis.speak(o);
+}
+
+$('ses-form').addEventListener('submit', async (o) => {
+  o.preventDefault();
+  if ($('ses-uret').disabled) return;
+  const metin = $('ses-metin').value.trim();
+  if (!metin) return ($('ses-durum').textContent = 'Önce okunacak metni yazın.');
+  $('ses-durum').textContent = '';
+  const m = motorAl();
+  if (m === CIHAZ) return cihazlaOku(metin);
+  const baslik = `${m.ad}, ${modelAl().ad}, ${$('ses-ses').selectedOptions[0].textContent}`;
+  sesUretiliyor = true;
+  sesBilgiCiz();
+  $('ses-durum').textContent = 'Seslendiriliyor… Uzun metinlerde birkaç dakika sürebilir.';
+  try {
+    const y = await cagir('seslendir', {
+      motor: m.kimlik, model: $('ses-model').value, ses: $('ses-ses').value, dil: $('ses-dil').value, metin,
+      uslup: $('ses-uslup').value, ...(m.hiz ? { hiz: Number($('ses-hiz').value) } : {}),
+    });
+    if (!durum) return;
+    const adres = URL.createObjectURL(new Blob([y.wav], { type: 'audio/wav' }));
+    sesAdresleri.push(adres);
+    $('ses-durum').textContent = 'Hazır. Karşılaştırmak için başka bir model seçip yeniden seslendirebilirsiniz.';
+    $('ses-liste').prepend(el('article', { className: 'ses' },
+      el('strong', { textContent: baslik }), el('span', { className: 'ince', textContent: metin.slice(0, 120) }),
+      el('audio', { controls: true, controlslist: 'nodownload', src: adres }),
+      el('div', {}, el('button', { type: 'button', textContent: 'WAV olarak kaydet',
+        tikla: async () => (await dene(() => cagir('sesKaydet', { no: y.no })))?.kaydedildi && bildir('Ses kaydedildi.') }))));
+    while ($('ses-liste').childElementCount > 8) {
+      $('ses-liste').lastElementChild.remove();
+      URL.revokeObjectURL(sesAdresleri.shift());
+    }
+  } catch (e) {
+    if (durum) $('ses-durum').textContent = `Seslendirilemedi: ${e.message}`;
+  } finally {
+    sesUretiliyor = false;
+    if (durum) sesBilgiCiz();
+  }
+});
+// Aynı anda tek ses çalar.
+$('ses-liste').addEventListener('play', (o) => {
+  for (const a of $('ses-liste').querySelectorAll('audio')) if (a !== o.target) a.pause();
+}, true);
+$('ses-dur').addEventListener('click', () => { speechSynthesis.cancel(); $('ses-dur').hidden = true; });
+$('ses-motor').addEventListener('change', motorDegisti);
+$('ses-model').addEventListener('change', () => sesSecenekCiz());
+$('ses-dil').addEventListener('change', sesleriGetir);
+$('ses-ses').addEventListener('change', sesBilgiCiz);
+$('ses-metin').addEventListener('input', sesBilgiCiz);
+$('ses-hiz').addEventListener('input', hizYaz);
+speechSynthesis.addEventListener('voiceschanged', () => { if (durum && motorAl() === CIHAZ) sesleriGetir(); });
+
 // ---------- Kayıtlar ----------
 function kayitCiz() {
   const s = $('kayit-ara').value.trim().toLocaleLowerCase('tr');
@@ -276,7 +433,7 @@ $('kayit-ara').addEventListener('input', kayitCiz);
 // ---------- Ayarlar ----------
 function anahtarCiz() {
   $('anahtarlar').replaceChildren(...durum.anahtarlar.map((a) => {
-    const kutu = el('input', { type: 'password', maxLength: 400, autocomplete: 'off', placeholder: a.var ? 'Yeni anahtarla değiştir' : 'Anahtarı yapıştırın', 'aria-label': `${a.ad} anahtarı` });
+    const kutu = el('input', { type: 'password', maxLength: 400, autocomplete: 'off', placeholder: a.var ? 'Yeni anahtarla değiştir' : `Alınacak yer: ${a.nereden}`, 'aria-label': `${a.ad} anahtarı` });
     const form = el('form', { className: 'liste-satir' }, el('span', { textContent: `${a.ad}: ${a.var ? 'kayıtlı' : 'girilmedi'}` }), kutu,
       el('button', { textContent: 'Kaydet' }),
       a.var ? el('button', { type: 'button', textContent: 'Sil', tikla: () => guncelle('anahtarYaz', { kimlik: a.kimlik, deger: '' }, 'Anahtar silindi.') }) : '');

@@ -8,7 +8,7 @@ model adlarını, fiyat ve sınırlarını resmî sayfadan doğrula. Anahtarlar�
 ## Kod düzeni
 - `src/main/kasa.js` şifreli kasa · `ag-kapisi.js` internete çıkan tek yer · `kaynaklar.js` arama kaynakları ·
   `islemler.js` arayüzün çağırabildiği kapalı işlem listesi · `main.js` pencere ve Electron koruması · `src/ui` arayüz.
-- Yeni site eklemek: `kaynaklar.js` içinde `host` ile birlikte. Yeni anahtar: aynı dosyada `ANAHTARLAR`.
+- Yeni site eklemek: `kaynaklar.js` içinde `host` ile birlikte. Yeni anahtar: `anahtarlar.js`. Yeni ses modeli: `ses.js` içinde `MOTORLAR`.
 - Uygulama çalışırken hiçbir npm paketine bağlı değildir; paket eklemeden önce gerekçesini yaz.
 - Sıradaki iş için `docs/YOL-HARITASI.md`'ye bak.
 

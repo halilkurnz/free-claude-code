@@ -84,11 +84,32 @@ try {
   await s.click('nav button[data-ekran=kayitlar]');
   assert.equal(await s.locator('#kayit-liste .kart').count(), 1);
   await s.click('nav button[data-ekran=ayarlar]');
-  await s.fill('#anahtarlar input', 'AIzaDenemeAnahtari123');
-  await s.click('#anahtarlar button');
-  await s.waitForSelector('#anahtarlar >> text=kayıtlı');
+  const satir = s.locator('#anahtarlar form', { hasText: 'Gemini' });
+  await satir.locator('input').fill('AIzaDenemeAnahtari123');
+  await satir.locator('button').first().click();
+  await s.waitForSelector('#anahtarlar >> text=Gemini: kayıtlı');
   assert.ok(!(await s.content()).includes('AIzaDeneme'));
   await cek(s, '4-ayarlar');
+
+  await s.click('nav button[data-ekran=seslendirme]');
+  await s.waitForSelector('#ses-ses option[value=Kore]', { state: 'attached' });
+  await s.fill('#ses-metin', 'Merhaba, bu bir deneme.');
+  await s.click('#ses-uret');
+  await s.waitForSelector('#ses-liste audio');
+  const calan = await s.evaluate(async () => {
+    const a = document.querySelector('#ses-liste audio');
+    a.muted = true;
+    await a.play();
+    a.pause();
+    return [a.duration, a.paused];
+  });
+  assert.deepEqual(calan, [0.5, true]);
+  await cek(s, '6-seslendirme');
+  await s.selectOption('#ses-motor', 'elevenlabs');
+  assert.ok(await s.isDisabled('#ses-uret'));
+  assert.match(await s.textContent('#ses-bilgi'), /ElevenLabs anahtarını girin/);
+  await s.selectOption('#ses-motor', 'cihaz');
+  assert.match(await s.textContent('#ses-bilgi'), /hiçbir şey gönderilmez/);
 
   // Güvenlik: arayüz internete çıkamaz, dış betik ve Node yok
   const kacis = await s.evaluate(async () => ({
@@ -102,7 +123,7 @@ try {
 
   await s.click('#kilitle');
   await s.waitForSelector('#kilit:not([hidden])');
-  assert.equal(await s.locator('.kart').count(), 0);
+  assert.equal(await s.locator('.kart, .ses').count(), 0);
   for (let i = 0; i < 3; i++) {
     await s.fill('#parola', `yanlış ${i}`);
     await s.click('#kilit-dugme');

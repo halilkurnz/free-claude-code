@@ -1,7 +1,7 @@
 # Trend Avcı
 
 Çok izlenen ve okunan içeriği bulan, ileride ondan özgün video hazırlayacak Windows uygulaması.
-Şu an 1. aşama hazır: parola kasası, arama, kayıtlar. Sonraki aşamalar: `docs/YOL-HARITASI.md`.
+Şu an hazır olanlar: parola kasası, arama, kayıtlar, yapay zekâ ile seslendirme. Sonraki aşamalar: `docs/YOL-HARITASI.md`.
 
 ## Bilgisayarda çalıştırma
 1. Node.js 22.12 ya da daha yenisini kurun (nodejs.org).

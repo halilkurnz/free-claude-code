@@ -5,9 +5,6 @@ const RSS = 'application/rss+xml, application/xml, text/xml';
 const ADET = 25;
 export const ULKELER = ['TR', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'AZ', 'RU', 'SA', 'BR', 'JP', 'IN'];
 export const DILLER = ['tr', 'en', 'de', 'fr', 'es', 'it', 'nl', 'az', 'ru', 'ar', 'pt', 'ja', 'hi'];
-export const ANAHTARLAR = {
-  youtube: { ad: 'YouTube Data API', host: 'www.googleapis.com', baslik: 'x-goog-api-key' },
-};
 
 const adres = (taban, p) => {
   const u = new URL(taban);

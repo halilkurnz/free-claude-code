@@ -1,7 +1,9 @@
 // Arayüzün çağırabildiği KAPALI işlem listesi. Burada olmayan hiçbir şey arayüzden yapılamaz.
 import { adresDenetle, AgHatasi } from './ag-kapisi.js';
-import { ANAHTARLAR, DILLER, KAYNAKLAR, topluAra, ULKELER } from './kaynaklar.js';
+import { ANAHTARLAR } from './anahtarlar.js';
+import { DILLER, KAYNAKLAR, topluAra, ULKELER } from './kaynaklar.js';
 import { beslemeOku, duzMetin } from './metin.js';
+import { EN_COK_METIN, MOTORLAR, motorTanimlari, SES_DILLERI, seslendir } from './ses.js';
 
 const EN_COK_GECMIS = 50;
 const EN_COK_KAYIT = 2000;
@@ -32,19 +34,23 @@ const biri = (x, liste, ad) => {
 };
 
 /**
- * ortam: { tarayicidaAc(url), onaySor(baslik, ayrinti): Promise<boolean>, ekranEngeli(bool) }
+ * ortam: { tarayicidaAc(url), onaySor(baslik, ayrinti): Promise<boolean>, ekranEngeli(bool),
+ *          wavKaydet(onerilenAd, buffer): Promise<boolean> }
  */
 export function islemleriKur({ kasa, kapi, ortam, kilitle }) {
   let bilinen = new Map(); // yalnız aramada görülen adres açılabilir ya da kaydedilebilir
   let onbellek = new Map();
+  let uretilenler = new Map(); // son sesler; yalnız bellekte durur, kilitlenince silinir
+  let sesNo = 0;
+  let sesMesgul = false;
 
   const durum = () => {
     const { ayarlar, anahtarlar, gecmis, favoriler, kayitlar } = kasa.veri;
     return {
       ayarlar, gecmis, favoriler, kayitlar,
-      anahtarlar: Object.entries(ANAHTARLAR).map(([kimlik, a]) => ({ kimlik, ad: a.ad, var: Boolean(anahtarlar[kimlik]) })),
+      anahtarlar: Object.entries(ANAHTARLAR).map(([kimlik, a]) => ({ kimlik, ad: a.ad, nereden: a.nereden, var: Boolean(anahtarlar[kimlik]) })),
       kaynaklar: KAYNAKLAR.map(({ kimlik, ad, grup, yalnizArama }) => ({ kimlik, ad, grup, yalnizArama: Boolean(yalnizArama) })),
-      ulkeler: ULKELER, diller: DILLER,
+      ulkeler: ULKELER, diller: DILLER, motorlar: motorTanimlari(), sesDilleri: SES_DILLERI,
     };
   };
   const kaydetVeDon = async () => {
@@ -177,6 +183,50 @@ export function islemleriKur({ kasa, kapi, ortam, kilitle }) {
       return kaydetVeDon();
     },
 
+    async sesListesi({ motor, dil }) {
+      const m = MOTORLAR.find((x) => x.kimlik === motor);
+      if (!m) throw new GirdiHatasi('Ses servisi geçersiz.');
+      biri(dil, SES_DILLERI, 'Dil');
+      const l = await m.sesler(kapi, { dil });
+      return l.filter((s) => /^[\w-]{1,80}$/.test(s.kimlik)).slice(0, 300)
+        .map((s) => ({ kimlik: s.kimlik, ad: duzMetin(s.ad, 60), model: s.model ?? null }));
+    },
+
+    async seslendir(g) {
+      const m = MOTORLAR.find((x) => x.kimlik === g.motor);
+      if (!m) throw new GirdiHatasi('Ses servisi geçersiz.');
+      const model = biri(g.model, m.modeller.map((x) => x.kimlik), 'Model');
+      const istek = {
+        motor: m.kimlik, model, dil: biri(g.dil, SES_DILLERI, 'Dil'), metin: metin(g.metin, EN_COK_METIN, 'Metin'),
+        uslup: m.uslup ? metin(g.uslup ?? '', 300, 'Üslup') : '', ses: g.ses, hiz: 1,
+      };
+      if (!istek.metin) throw new GirdiHatasi('Önce okunacak metni yazın.');
+      if (typeof g.ses !== 'string' || !/^[\w-]{1,80}$/.test(g.ses)) throw new GirdiHatasi('Önce bir ses seçin.');
+      if (m.hiz && g.hiz !== undefined) {
+        if (typeof g.hiz !== 'number' || !(g.hiz >= m.hiz[0] && g.hiz <= m.hiz[1])) throw new GirdiHatasi('Hız geçersiz.');
+        istek.hiz = g.hiz;
+      }
+      if (sesMesgul) throw new GirdiHatasi('Önceki seslendirme sürüyor.');
+      sesMesgul = true;
+      const benim = uretilenler;
+      try {
+        const { wav, sure } = await seslendir(kapi, istek);
+        if (!kasa.acik || benim !== uretilenler) throw new GirdiHatasi('Uygulama kilitlendi.');
+        const no = ++sesNo;
+        uretilenler.set(no, { wav, ad: `seslendirme-${no}-${m.kimlik}.wav` });
+        if (uretilenler.size > 8) uretilenler.delete(uretilenler.keys().next().value);
+        return { no, sure, wav };
+      } finally {
+        sesMesgul = false;
+      }
+    },
+
+    async sesKaydet({ no }) {
+      const s = uretilenler.get(no);
+      if (!s) throw new GirdiHatasi('Bu ses artık bellekte değil; yeniden üretin.');
+      return { kaydedildi: await ortam.wavKaydet(s.ad, s.wav) };
+    },
+
     async parolaDegistir({ eski, yeni }) {
       await kasa.parolaDegistir(eski, yeni);
       return durum();
@@ -217,6 +267,7 @@ export function islemleriKur({ kasa, kapi, ortam, kilitle }) {
     temizle() {
       bilinen = new Map();
       onbellek = new Map();
+      uretilenler = new Map();
     },
   };
 }

@@ -13,9 +13,22 @@ export const YANIT = {
   'archive.org': () => ({ response: { docs: [{ identifier: 'eski-istanbul', title: 'Eski İstanbul filmi', downloads: 5120, publicdate: '2019-01-01T00:00:00Z' }] } }),
 };
 
+/** Kısa bir "bip" sesi (24 kHz, 16 bit). */
+const bip = (sn = 0.5) => {
+  const b = Buffer.alloc(24000 * sn * 2);
+  for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(8000 * Math.sin((i * 2 * Math.PI * 440) / 24000)), i * 2);
+  return b;
+};
+Object.assign(YANIT, {
+  'generativelanguage.googleapis.com': () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: bip().toString('base64') } }] } }] }),
+  'texttospeech.googleapis.com': () => ({ voices: [{ name: 'tr-TR-Chirp3-HD-Kore', ssmlGender: 'FEMALE' }, { name: 'tr-TR-Wavenet-B', ssmlGender: 'MALE' }] }),
+  'api.elevenlabs.io': (u) => (u.pathname === '/v2/voices' ? { voices: [{ voice_id: 'abc123', name: 'Deneme' }] } : bip()),
+});
+
 export async function ornekTasima(u) {
   if (u.hostname === 'www.webtekno.com') return { durum: 503, basliklar: {}, govde: Buffer.from('') };
   const y = YANIT[u.hostname]?.(u) ?? haber(u.hostname, u.hostname);
+  if (Buffer.isBuffer(y)) return { durum: 200, basliklar: { 'content-type': 'audio/pcm' }, govde: y };
   const json = typeof y !== 'string';
   return { durum: 200, basliklar: { 'content-type': json ? 'application/json' : 'text/xml; charset=utf-8' }, govde: Buffer.from(json ? JSON.stringify(y) : y) };
 }

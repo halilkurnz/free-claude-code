@@ -66,17 +66,17 @@ export function adresDenetle(adres) {
 }
 
 /** Gerçek taşıma: bir https isteği yapar, yönlendirmeyi kendisi izlemez. */
-export function httpsTasima(u, basliklar, { agent } = {}) {
+export function httpsTasima(u, basliklar, { agent, govde, sureMs = SURE_MS, enCok = EN_COK_BAYT } = {}) {
   return new Promise((tamam, hata) => {
     const istek = https.request(
       u,
-      { method: 'GET', headers: basliklar, signal: AbortSignal.timeout(SURE_MS), ...(agent ? { agent } : { lookup: guvenliLookup }) },
+      { method: govde ? 'POST' : 'GET', headers: basliklar, signal: AbortSignal.timeout(sureMs), ...(agent ? { agent } : { lookup: guvenliLookup }) },
       (y) => {
         const parcalar = [];
         let boy = 0;
         y.on('data', (p) => {
           boy += p.length;
-          if (boy > EN_COK_BAYT) y.destroy(new AgHatasi('Yanıt çok büyük.', 'buyuk'));
+          if (boy > enCok) y.destroy(new AgHatasi('Yanıt çok büyük.', 'buyuk'));
           else parcalar.push(p);
         });
         y.on('end', () => tamam({ durum: y.statusCode, basliklar: y.headers, govde: Buffer.concat(parcalar) }));
@@ -84,12 +84,12 @@ export function httpsTasima(u, basliklar, { agent } = {}) {
       },
     );
     istek.on('error', hata);
-    istek.end();
+    istek.end(govde);
   });
 }
 
-function ac(govde, kodlama = '') {
-  const s = { maxOutputLength: EN_COK_BAYT };
+function ac(govde, kodlama = '', enCok = EN_COK_BAYT) {
+  const s = { maxOutputLength: enCok };
   const k = kodlama.trim().toLowerCase();
   if (!k || k === 'identity') return govde;
   if (k === 'gzip' || k === 'x-gzip') return gunzipSync(govde, s);
@@ -108,10 +108,16 @@ export function metneCevir(govde, icerikTuru = '') {
   }
 }
 
-function durumMesaji(durum, metin) {
+function durumMesaji(durum, metin, anahtarli) {
+  if (/BILLING_DISABLED|billing to be enabled/i.test(metin)) return ['Hesapta faturalandırma açık değil.', 'anahtar'];
+  if (/SERVICE_DISABLED|has not been used in project/i.test(metin)) return ['Bu servis Google Cloud projenizde açılmamış.', 'anahtar'];
+  if (/API_KEY_SERVICE_BLOCKED/.test(metin)) return ['Anahtarın bu servise izni yok.', 'anahtar'];
+  if (/quota_exceeded/.test(metin)) return ['Kredi hakkınız doldu.', 'kota'];
+  if (/paid_plan_required|payment_required/.test(metin)) return ['Bu seçenek ücretli plan istiyor.', 'kota'];
   if (/quotaExceeded|dailyLimitExceeded|rateLimitExceeded/.test(metin)) return ['Ücretsiz kullanım sınırı doldu.', 'kota'];
   if (/API_KEY_INVALID|API key not valid/i.test(metin)) return ['Anahtar geçersiz.', 'anahtar'];
   if (durum === 429) return ['Çok sık istek yapıldı; biraz sonra yeniden deneyin.', 'kota'];
+  if (anahtarli && (durum === 401 || durum === 403)) return ['Anahtar geçersiz ya da yetkisi yok.', 'anahtar'];
   if (durum === 401 || durum === 403) return [`Site erişime izin vermedi (${durum}).`, 'izin'];
   if (durum === 404) return ['Adres bulunamadı (404).', 'yok'];
   return [`Site hata verdi (${durum}).`, 'site'];
@@ -142,7 +148,9 @@ export class AgKapisi {
     }
   }
 
-  async al(adres, { anahtar, tur = 'application/json' } = {}) {
+  /** gonder verilirse JSON olarak POST edilir; yalnız anahtarlı servislere gönderim yapılabilir. */
+  async #istek(adres, { anahtar, tur = 'application/json', gonder, sureMs, enCok } = {}) {
+    if (gonder && !anahtar) throw new AgHatasi('Bu adrese veri gönderilemez.', 'izinsiz');
     let u = adresDenetle(adres);
     this.#hostDenetle(u);
     const basliklar = { accept: `${tur}, */*;q=0.5`, 'accept-encoding': 'gzip, br', 'user-agent': 'feed-reader/1.0' };
@@ -153,10 +161,12 @@ export class AgKapisi {
       if (!deger) throw new AgHatasi('Anahtar girilmemiş.', 'anahtar');
       basliklar[tanim.baslik] = deger;
     }
+    const govde = gonder ? Buffer.from(JSON.stringify(gonder)) : undefined;
+    if (govde) Object.assign(basliklar, { 'content-type': 'application/json', 'content-length': govde.length });
     for (let i = 0; ; i++) {
       let y;
       try {
-        y = await this.#tasima(u, basliklar);
+        y = await this.#tasima(u, basliklar, { govde, sureMs, enCok });
       } catch (e) {
         if (e instanceof AgHatasi) throw e;
         if (e.name === 'TimeoutError' || e.name === 'AbortError') throw new AgHatasi('Site zamanında yanıt vermedi.', 'sure');
@@ -170,15 +180,24 @@ export class AgKapisi {
         this.#hostDenetle(u);
         continue;
       }
-      let metin;
+      let ham;
       try {
-        metin = metneCevir(ac(y.govde, y.basliklar['content-encoding']), y.basliklar['content-type']);
+        ham = ac(y.govde, y.basliklar['content-encoding'], enCok);
       } catch (e) {
         throw e instanceof AgHatasi ? e : new AgHatasi('Yanıt okunamadı.');
       }
-      if (y.durum < 200 || y.durum > 299) throw new AgHatasi(...durumMesaji(y.durum, metin));
-      return metin;
+      if (y.durum < 200 || y.durum > 299) throw new AgHatasi(...durumMesaji(y.durum, metneCevir(ham.subarray(0, 20_000)), Boolean(anahtar)));
+      return { ham, tur: y.basliklar['content-type'] };
     }
+  }
+
+  async al(adres, secenek) {
+    const { ham, tur } = await this.#istek(adres, secenek);
+    return metneCevir(ham, tur);
+  }
+
+  async ham(adres, secenek) {
+    return (await this.#istek(adres, secenek)).ham;
   }
 
   async json(adres, secenek) {

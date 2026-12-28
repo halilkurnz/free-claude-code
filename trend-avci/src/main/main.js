@@ -1,10 +1,11 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell } from 'electron';
 import { AgKapisi } from './ag-kapisi.js';
 import { islemleriKur } from './islemler.js';
-import { ANAHTARLAR, IZINLI_HOSTLAR } from './kaynaklar.js';
+import { ANAHTARLAR } from './anahtarlar.js';
+import { IZINLI_HOSTLAR } from './kaynaklar.js';
 import { Kasa } from './kasa.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,7 @@ const ARAYUZ = path.join(BURASI, '..', 'ui');
 const KOKEN = 'app://trend';
 const TURLER = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const CSP = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "connect-src 'none'",
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", 'media-src blob:', "connect-src 'none'",
   "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types 'none'",
 ].join('; ');
 
@@ -80,7 +81,7 @@ async function baslat() {
   for (const o of [oturum, session.defaultSession]) o.setSpellCheckerEnabled(false);
   session.defaultSession.webRequest.onBeforeRequest((_, geri) => geri({ cancel: true }));
   oturum.protocol.handle('app', dosyaVer);
-  oturum.webRequest.onBeforeRequest((d, geri) => geri({ cancel: !d.url.startsWith(`${KOKEN}/`) }));
+  oturum.webRequest.onBeforeRequest((d, geri) => geri({ cancel: ![`${KOKEN}/`, `blob:${KOKEN}/`].some((k) => d.url.startsWith(k)) }));
   oturum.setPermissionRequestHandler((_wc, _izin, geri) => geri(false));
   oturum.setPermissionCheckHandler(() => false);
   oturum.on('will-download', (e) => e.preventDefault());
@@ -89,7 +90,7 @@ async function baslat() {
   let tasima;
   if (deneme && process.env.TREND_ORNEK_VERI) ({ ornekTasima: tasima } = await import('../../test/ornek-tasima.js'));
   const kapi = new AgKapisi({
-    izinli: IZINLI_HOSTLAR, anahtarlar: ANAHTARLAR, tasima,
+    izinli: [...IZINLI_HOSTLAR, ...Object.values(ANAHTARLAR).map((a) => a.host)], anahtarlar: ANAHTARLAR, tasima,
     anahtarOku: (ad) => kasa.veri?.anahtarlar[ad],
     kullaniciHostlari: () => (kasa.veri?.ayarlar.rss ?? []).map((r) => new URL(r.url).hostname),
   });
@@ -108,6 +109,15 @@ async function baslat() {
     ortam: {
       tarayicidaAc: (url) => shell.openExternal(url),
       ekranEngeli: (acik) => pencere?.setContentProtection(acik && !deneme),
+      wavKaydet: async (ad, veri) => {
+        const r = await dialog.showSaveDialog(pencere, {
+          title: 'Sesi kaydet', defaultPath: path.join(app.getPath('music'), ad), filters: [{ name: 'Ses dosyası', extensions: ['wav'] }],
+        });
+        if (r.canceled || !r.filePath) return false;
+        // Dosya türü sabittir: başka uzantı yazılsa bile .wav olur.
+        await writeFile(r.filePath.toLowerCase().endsWith('.wav') ? r.filePath : `${r.filePath}.wav`, veri);
+        return true;
+      },
       onaySor: async (message, detail) => {
         const r = await dialog.showMessageBox(pencere, {
           type: 'question', title: 'Trend Avcı', message, detail, buttons: ['İzin ver', 'Vazgeç'], defaultId: 1, cancelId: 1, noLink: true,

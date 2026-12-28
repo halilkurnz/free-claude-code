@@ -29,6 +29,7 @@
     <strong class="marka">Trend Avcı</strong>
     <nav aria-label="Ekranlar">
       <button data-ekran="kesfet">Keşfet</button>
+      <button data-ekran="seslendirme">Seslendirme</button>
       <button data-ekran="kayitlar">Kayıtlar</button>
       <button data-ekran="ayarlar">Ayarlar</button>
     </nav>
@@ -63,6 +64,31 @@
     <div id="sonuclar" class="kartlar"></div>
   </main>
 
+  <main id="seslendirme" class="ekran dar" hidden>
+    <h1>Seslendirme</h1>
+    <form id="ses-form">
+      <label class="alan genis">Okunacak metin
+        <textarea id="ses-metin" rows="7" maxlength="20000" placeholder="Videoda okunacak metni buraya yazın."></textarea></label>
+      <div class="satir suzgecler">
+        <label>Ses servisi <select id="ses-motor"></select></label>
+        <label>Model <select id="ses-model"></select></label>
+        <label>Dil <select id="ses-dil"></select></label>
+        <label>Ses <select id="ses-ses"></select></label>
+      </div>
+      <label id="uslup-alani" class="alan genis">Üslup (isteğe bağlı)
+        <input id="ses-uslup" maxlength="300" placeholder="Örneğin: sıcak ve heyecanlı bir belgesel anlatıcısı"></label>
+      <label id="hiz-alani" class="alan">Hız: <output id="hiz-yazi">1,00</output>
+        <input id="ses-hiz" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+      <p id="ses-bilgi" class="ince"></p>
+      <div class="satir">
+        <button id="ses-uret" class="ana">Seslendir</button>
+        <button id="ses-dur" type="button" hidden>Durdur</button>
+      </div>
+    </form>
+    <p id="ses-durum" role="status"></p>
+    <div id="ses-liste"></div>
+  </main>
+
   <main id="kayitlar" class="ekran" hidden>
     <h1>Kayıtlar</h1>
     <input id="kayit-ara" type="search" maxlength="200" placeholder="Kayıtlarda ara" aria-label="Kayıtlarda ara">
@@ -76,7 +102,7 @@
       <h2>Anahtarlar</h2>
       <p>Anahtarlar şifreli kasada durur ve yalnız kendi şirketinin adresine gönderilir. Kaydedildikten sonra ekranda bir daha gösterilmez.</p>
       <div id="anahtarlar"></div>
-      <p class="ince">YouTube anahtarı Google Cloud Console'da ücretsiz oluşturulur. Ücretsiz sınır günde 100 aramadır (Google belgesi, Aralık 2026).</p>
+      <p class="ince">YouTube'un ücretsiz sınırı günde 100 aramadır (Google belgesi, Aralık 2026). Gemini, ElevenLabs ve Google Cloud anahtarları Seslendirme ekranında kullanılır.</p>
     </section>
     <section>
       <h2>RSS akışlarım</h2>
