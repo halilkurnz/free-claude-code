@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Trend Avcı</title>
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="stil.css">
+<script type="module" src="uygulama.js"></script>
+</head>
+<body>
+<main id="kilit" hidden>
+  <form id="kilit-form" class="kilit-kutu">
+    <h1>Trend Avcı</h1>
+    <p id="kilit-aciklama"></p>
+    <label for="parola">Parola</label>
+    <input id="parola" type="password" maxlength="256" autocomplete="off" required>
+    <div id="tekrar-alani" hidden>
+      <label for="parola2">Parola (yeniden)</label>
+      <input id="parola2" type="password" maxlength="256" autocomplete="off">
+      <p class="uyari">Parolanızı bir yere not edin. Unutulursa kayıtlar geri getirilemez; parolayı sıfırlama yolu yoktur.</p>
+    </div>
+    <p id="kilit-hata" class="hata" role="alert"></p>
+    <button id="kilit-dugme" class="ana"></button>
+  </form>
+</main>
+
+<div id="uygulama" hidden>
+  <header>
+    <strong class="marka">Trend Avcı</strong>
+    <nav aria-label="Ekranlar">
+      <button data-ekran="kesfet">Keşfet</button>
+      <button data-ekran="kayitlar">Kayıtlar</button>
+      <button data-ekran="ayarlar">Ayarlar</button>
+    </nav>
+    <button id="kilitle">Kilitle</button>
+  </header>
+
+  <main id="kesfet" class="ekran">
+    <h1>Keşfet</h1>
+    <form id="arama-form" class="arama">
+      <input id="sorgu" type="search" maxlength="200" placeholder="Konu yazın, örneğin: yapay zekâ" aria-label="Arama">
+      <button id="favori" type="button" aria-pressed="false">Favoriye ekle</button>
+      <button class="ana">Ara</button>
+      <button id="trendler" type="button">Trendleri getir</button>
+    </form>
+    <div class="satir suzgecler">
+      <label>Ülke <select id="ulke"></select></label>
+      <label>Dil <select id="dil"></select></label>
+      <label>Tarih <select id="gun">
+        <option value="0">Tümü</option><option value="1">Son 24 saat</option><option value="7">Son 7 gün</option>
+        <option value="30">Son 30 gün</option><option value="365">Son 1 yıl</option></select></label>
+      <label>Video süresi <select id="sure">
+        <option value="">Tümü</option><option value="kisa">4 dakikadan kısa</option>
+        <option value="orta">4–20 dakika</option><option value="uzun">20 dakikadan uzun</option></select></label>
+      <label>Sıralama <select id="sirala">
+        <option value="karisik">Kaynaklar sırayla</option><option value="sayi">En çok izlenen/okunan</option>
+        <option value="tarih">En yeni</option></select></label>
+    </div>
+    <details id="gecmis-kutu"><summary>Geçmiş ve favoriler</summary><div id="gecmis"></div></details>
+    <details id="kaynak-kutu"><summary>Kaynaklar <span id="kaynak-sayi"></span></summary><div id="kaynaklar"></div></details>
+    <div id="arama-durum" role="status"></div>
+    <div id="hatalar"></div>
+    <div id="sonuclar" class="kartlar"></div>
+  </main>
+
+  <main id="kayitlar" class="ekran" hidden>
+    <h1>Kayıtlar</h1>
+    <input id="kayit-ara" type="search" maxlength="200" placeholder="Kayıtlarda ara" aria-label="Kayıtlarda ara">
+    <p id="kayit-durum"></p>
+    <div id="kayit-liste" class="kartlar"></div>
+  </main>
+
+  <main id="ayarlar" class="ekran dar" hidden>
+    <h1>Ayarlar</h1>
+    <section>
+      <h2>Anahtarlar</h2>
+      <p>Anahtarlar şifreli kasada durur ve yalnız kendi şirketinin adresine gönderilir. Kaydedildikten sonra ekranda bir daha gösterilmez.</p>
+      <div id="anahtarlar"></div>
+      <p class="ince">YouTube anahtarı Google Cloud Console'da ücretsiz oluşturulur. Ücretsiz sınır günde 100 aramadır (Google belgesi, Aralık 2026).</p>
+    </section>
+    <section>
+      <h2>RSS akışlarım</h2>
+      <form id="rss-form" class="arama">
+        <input id="rss-url" type="url" maxlength="500" placeholder="https://site.com/rss" aria-label="Akış adresi" required>
+        <button class="ana">Akış ekle</button>
+      </form>
+      <div id="rss-liste"></div>
+      <p class="ince">Haber sitelerinin akışlarının kendi kullanım koşulları vardır. NTV, akışının ticari amaçla kullanılmasını yasaklıyor.</p>
+    </section>
+    <section>
+      <h2>Güvenlik</h2>
+      <label class="alan">Kullanılmayınca kilitle <select id="kilit-dakika">
+        <option value="1">1 dakika</option><option value="5">5 dakika</option><option value="10">10 dakika</option>
+        <option value="30">30 dakika</option><option value="60">60 dakika</option></select></label>
+      <label class="onay"><input id="ekran-engeli" type="checkbox"> Ekran görüntüsü ve ekran kaydını engelle</label>
+      <form id="parola-form">
+        <h3>Parolayı değiştir</h3>
+        <label class="alan">Şimdiki parola <input id="eski" type="password" maxlength="256" autocomplete="off" required></label>
+        <label class="alan">Yeni parola <input id="yeni" type="password" maxlength="256" autocomplete="off" required></label>
+        <label class="alan">Yeni parola (yeniden) <input id="yeni2" type="password" maxlength="256" autocomplete="off" required></label>
+        <button>Parolayı değiştir</button>
+      </form>
+    </section>
+  </main>
+</div>
+<div id="bildirim" role="status" hidden></div>
+</body>
+</html>

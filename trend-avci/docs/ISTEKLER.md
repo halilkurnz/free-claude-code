@@ -1,0 +1,72 @@
+# Kullanıcının istekleri
+
+Tırnak içindekiler kullanıcının kendi sözleri; "özet" yazanlar ilk konuşmalardan özetlenmiştir.
+
+## İlk tanım (Proje açıklaması)
+"İnternet üzerinde her konuda en çok izlenen ve okunan yazıların araştırılması ve bu sonuçlar doğrultusunda
+yeniden düzenleme yaparak ve birazda özgünlük ekleyerek yazıları veya videoları metin yada sesli videoya
+çevirmeye yarayacak bir uygulama yapmak istiyorum. Ayrıca Ben sürekli komut vermeden programın vermiş
+olduğu ücretsiz süre bitene kadar sürekli araştırma ve özgün video üretmeye devam etsin ücretsiz süre
+bittikten sonra tekrar ücretsiz süre başladığı an program kaldığı yerden çalışmaya başlasın. oluşturduğu
+videoların yanında metin dosyasında videoyu trend videolar içerisinde olmasını sağlayabilecek tag ve
+benzeri her türlü yardımcı yazıyı ekle"
+
+## İlk konuşmalar
+- "Burada yapacağımız proje bilgisayara yüklenebilir şeklinde olacak."
+- (özet) Forumlar, haber kanalları, YouTube, TikTok, Instagram, Facebook'tan en çok aranan/izlenenleri
+  tek yerden arama; ücretsiz süre içinde sürekli otomatik arama ve kaydetme.
+- "Peki ilk başta ücretsiz olanları kullanalım."
+- (özet) Benzer ama telif açısından güvenli videolar üreten mod; altyazı, ses, dil ve lehçe menüden seçilsin.
+- "Windows kullanıyorum ama internette de bir araştırma yap... bütün özellikleri aramada yap. Ve buna göre
+  bir proje oluştur."
+- (özet) Video boyutu/ölçeği ayarı, birden fazla ücretsiz mod, sonradan geliştirme için komut paneli,
+  videolar en az 1 dakika.
+- (özet) Manuel arama yeri; Windows için EXE, Android için APK; "Güvenlik açıklarını tara. Başka bir kişi
+  tarafından ulaşılabilir olmasın. Saldırılara karşı güvenli bir programlar olsun."
+
+## 28 Aralık 2026
+1. "arama kutucuğu olan her yere mikrofon ile arama özelliğini getirmek istiyorum menü içerisinde bulunan
+   seçenek tuşları açıldığında kaydırma çubuğu çıkmıyor. program bazı menülerde donuyor ve siyah ekran
+   çıkıyor bu hatayı ara bul ve düzelt. Ayrıca YouTube'a 15 dakika ve üzerinde videolar hazırlamak
+   istiyorum. Bunun için bir seçenek ekle." (masaüstünde oluyor)
+2. "videoyu tam olarak hazırlamadan önce videodaki konuşma ile altyazıyı eşleştirebileceğim bir seçenek
+   olsun. Ses ve altyazı uyumsuzluğu var."
+3. "Uygulamaya yüklediğinde sadece tek bir uygulama kısa yollu gelsin. Bütün seçenekler bu uygulama
+   içerisinde olsun. Birden fazla kısa yol oluşturmana gerek yok."
+4. "Ayrıca örnek video yükleyip bu örnek videoya göre değiştirilmiş özgün ya da birden fazla seçenek ile o
+   yüklediğim videodan bir benzer video üretmek istiyorum. oluşturulacak yeni video resimlerden ibaret
+   olmayacak. Bunları gerçek olacakmış gibi, animasyon olacakmış gibi veya puzzle şeklinde insan olacakmış
+   gibi birden fazla seçenek ekle."
+5. "Ayrıca kendi sesimi yükleyip bu kendi sesime göre videoları seslendirebilecek bir seçenek olsun. Kendi
+   sesimi yüklerken bana neler söylemem gerektiğini orada belirsin. Örnek veriyorum, sayıları sayarken veya
+   belli bir kısa bir metin okuttursun bana. Buradaki ses analizimi kullanarak benim sesime en yakın
+   seslendirmeyi yapması için bir içerik yapsın."
+6. "Bunların yanı sıra bir saat veya 2 saatlik film, dizi, belgesel, yarışma, spor müsabakaları gibi video
+   dosyalarını yükleyebileceğim veya internet adresinden bu videoyu seçtirip programa göstereceğim. Bunlara
+   benzer video çıkart veya bu videolar içerisindeki önemli anları bul. Bunlardan video yap. Ve bunun gibi
+   olabildiğince seçeneği olan bir ayrı menü veya sekme gibi bir şey yap. Ücretsiz hakkım ne veya nedir
+   bunu bilmiyorum. Ama burada da dediğim gibi hazırlanacak video kaliteli olsun. Yine buna da altyazı
+   seçeneği veya farklı dillerde dublaj (...) Benim yüklediğim video Türkçe örnek veriyorum. Bunu İngilizce
+   de seslendirme seçeneği olsun, farklı dillerde de seslendirme seçeneği olsun."
+7. "Kısa video oluşturma seçenekleri içerisinde görsel kaynakları kullanıyor. Fakat video içerisinden de
+   örneklemeler almasını istiyorum. Bu kısa bir video olabilir, resim olabilir, görünüm ve ses dosyası
+   menüsü altındaki içeriklerin daha fazla olmasını sağla. Oluşturulmuş veya oluşturacağım şeyin programın
+   çok özelliği olsun ki daha hakim olayım. Ve ayrıca videolara filigran ekleyebilmek için bir filigran
+   yükleme yeri yap. Altyazının konumunu kendim video üzerinde değiştirebileyim. Altyazı boyutu yapmışsın,
+   iyi güzel. Altyazı seçenekleri birden fazla olsun. Altyazı biçimleri birden fazla olsun. Vurgu renkleri
+   vesaire yönetici olarak çok daha iyi olsun. Altyazının kapatıp açabileyim. Ve altyazı seçeneklerinde
+   birden fazla dil olsun. Ben istediğim altyazıyı açıp kapatabileyim veya videoya birden fazla altyazı
+   görünebilecek şekilde bunun için ayrı bir şey oluştur. Üret kısmını daha detaylı bir şekilde yap.
+   Ayarlar kısmını daha düzgün bir şekilde ayarla. Otomatik menüsünü daha detaylı bir şekilde tekrardan
+   tasarla. Her yerdeki arama geçmişi favori ekleme, bunun gibi seçenekler olsun. Stüdyoyu daha gelişmiş
+   bir şekilde, kayıtları da daha çok seçenekli bir şekilde ayarla. eğer varsa bunun gibi programları örnek
+   alarak çok daha gelişmiş bir program haline getir. İstersem ücretli seçenekleri de ekleyebileyim ve
+   bunların ne kadar ücrete tekabül edeceğini görebileyim."
+8. "Bir de bu yapmış olduğumuz Trend Video üretici uygulaması projesini Claude Code'da çalıştırabilmek için
+   gerekli olan her şeyi hazırla."
+
+9. "Keşfet menüsündeki mikrofon aramasını Google mikrofonu ekle. Ve ayrıca herhangi bir videonun URL'sini yapıştırıp o video URL'sinden içerik üretmek için bir seçenek ekle. Ve buraya trend videoları ve haberleri bulabilmek için YouTube, Google Trendler, Google Haberler, Wikipedia dışında birden fazla seçenek ekle. Yaklaşık 10-15 tane olsun."
+10. "Stüdyoda kendi sesimi ekleyebileceğim bir yeri bulamadım. Benim sesimle örnekleme yapabilecek bir seçenek bulamadım. Stüdyoya çok gelişmiş bir şekilde ayarla. Ve orada örnek görüntü vermişsin. Örnek görüntüyü oynat diyorsun ama durdurma seçeneği yok. Video sürekli kendini tekrarlıyor."
+11. "İlk önce Windows işletim sistemi için derleme yapıp programı hazırla. Android için APK dosyasını daha sonra ben sana yap dediğimde yaparsın. Onun için uğraşma."
+12. "Bu uygulamayı Claude Code'da tekrardan üretmek istiyorum. Gerekli her şeyi hazırla."
+13. "işlemleri bitirdikten sonra seslendirme için farklı yapay zeka modelleri kullan."
