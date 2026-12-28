@@ -1,21 +1,21 @@
 {
   "name": "trend-avci",
-  "productName": "Trend Avcı",
-  "version": "0.2.0",
-  "description": "Trend içerik arama ve özgün video hazırlama uygulaması",
-  "author": "Trend Avcı",
+  "productName": "Trend Avci",
+  "version": "1.2.0",
+  "description": "Trend arama ve ozgun video uretimi",
+  "main": "desktop/main.js",
+  "author": "Trend Avci",
+  "license": "UNLICENSED",
   "private": true,
-  "type": "module",
-  "main": "src/main/main.js",
+  "type": "commonjs",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js",
+    "test": "node --test \"test/*.test.mjs\"",
     "test:arayuz": "node test/arayuz.mjs",
-    "kaynak-dene": "node test/canli-kaynaklar.mjs",
-    "derle": "electron-builder --win nsis --x64 --publish never"
+    "derle": "node build/derle.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",
