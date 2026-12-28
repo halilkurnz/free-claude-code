@@ -6,6 +6,7 @@ import { postJson, base64ToBytes, bytesToBase64, HttpError } from '../net.js';
 import { state, save } from '../store.js';
 import { rateLimitFrom } from './providers.js';
 import { audioFrom, decode, voicesFor, deviceVoices, VOICE_RATE } from '../media/voice.js';
+import { geminiBody } from '../media/cloud-voice.js';
 import { analyzePitch, speechSpans, wavBytes } from '../media/pcm.js';
 
 export const CONSENT_TEXT = 'Bu sesin sahibi benim ve Google\'ın bu sesi kullanarak sentetik bir ses modeli oluşturmasına izin veriyorum.';
@@ -115,8 +116,7 @@ export async function clonedSpeech(text, { style = '' } = {}) {
   const v = myVoice();
   let key = v.key && Date.now() - v.keyAt < KEY_LIFE ? v.key : await createKey();
   const speak = (voice) => postJson(`${API}/models/${MODEL}:generateContent`, {
-    contents: [{ role: 'user', parts: [{ text: style ? `Read in a ${style} style:\n\n${text}` : text }] }],
-    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice } } },
+    ...geminiBody(text, { voice }, style),
   }, { auth: 'gemini', timeoutMs: 180000 });
   try {
     return await audioFrom(await speak(key));

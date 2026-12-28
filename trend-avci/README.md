@@ -1,16 +1,13 @@
-# Trend Avcı
+# Trend Avcı 1.3.0
 
-Çok izlenen ve okunan içeriği bulan, ileride ondan özgün video hazırlayacak Windows uygulaması.
-Şu an hazır olanlar: parola kasası, arama, kayıtlar, yapay zekâ ile seslendirme. Sonraki aşamalar: `docs/YOL-HARITASI.md`.
+Kullanıcının Trend Avcı 1.2.0 programının devamı. Ekranlar ve kayıtlar aynıdır; seslendirmeye birden fazla
+yapay zekâ modeli eklendi (Gemini 3.8, ElevenLabs, Google Cloud).
 
-## Bilgisayarda çalıştırma
-1. Node.js 22.12 ya da daha yenisini kurun (nodejs.org).
-2. Bu klasörde PowerShell açın.
-3. İlk seferde `npm install`, sonra her seferinde `npm start` yazın.
-
-Kurulum dosyası için: `npm run derle`. Dosya `dist` klasöründe oluşur.
+## Kurulum
+`TrendAvci-Kurulum-1.3.0.exe` dosyasına çift tıklayın. 1.2.0'ın üzerine kurulur, kasanıza dokunmaz.
 İmzasız olduğu için Windows SmartScreen uyarı gösterebilir.
 
-## Bilmeniz gerekenler
-- Parolanızı not edin. Unutulursa kayıtlar açılamaz.
-- Kasa Windows kullanıcınıza bağlıdır; başka bilgisayara kopyalanınca ya da Windows yeniden kurulunca açılmaz.
+## Geliştirme
+- `npm install`, `npm start`, `npm test`
+- `npm run test:arayuz`: gerçek programı örnek yanıtlarla dener (Playwright; Linux'ta root olmayan kullanıcı ve `xvfb-run`).
+- `npm run derle`: kurulum EXE'sini `dist/` içine üretir (`makensis` PATH'te olmalı).

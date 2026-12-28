@@ -12,7 +12,7 @@ const AAD = Buffer.from('trend-avci/data/v1');
 const MIN_PASSWORD = 8;
 const MAX_VALUE = 8 * 1024 * 1024;
 const DATA_KEYS = new Set(['settings', 'library', 'auto', 'usage', 'notes', 'voice']);
-const SECRET_NAMES = new Set(['youtube', 'speech', 'gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'pexels', 'pixabay', 'custom']);
+const SECRET_NAMES = new Set(['youtube', 'speech', 'gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'pexels', 'pixabay', 'elevenlabs', 'googletts', 'custom']);
 const FREE_TRIES = 5;
 
 class VaultError extends Error {

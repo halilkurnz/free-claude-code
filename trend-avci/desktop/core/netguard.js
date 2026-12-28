@@ -35,6 +35,8 @@ const BUILTIN_HOSTS = new Set([
   'tr.euronews.com',
   'www.webtekno.com',
   'speech.googleapis.com',
+  'texttospeech.googleapis.com',
+  'api.elevenlabs.io',
   'api.pexels.com',
   'images.pexels.com',
   'videos.pexels.com',
@@ -56,6 +58,8 @@ const AUTH = {
   openrouter: { host: 'openrouter.ai', path: '/api/', header: (k) => ({ authorization: `Bearer ${k}` }) },
   openai: { host: 'api.openai.com', path: '/', header: (k) => ({ authorization: `Bearer ${k}` }) },
   anthropic: { host: 'api.anthropic.com', path: '/', header: (k) => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01' }) },
+  googletts: { host: 'texttospeech.googleapis.com', path: '/v1/', header: (k) => ({ 'x-goog-api-key': k }) },
+  elevenlabs: { host: 'api.elevenlabs.io', path: '/', header: (k) => ({ 'xi-api-key': k }) },
   pexels: { host: 'api.pexels.com', path: '/', header: (k) => ({ authorization: k }) },
   pixabay: { host: 'pixabay.com', path: '/api/', query: 'key' },
 };

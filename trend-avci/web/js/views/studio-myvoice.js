@@ -4,6 +4,7 @@ import { call } from '../native.js';
 import { state, save } from '../store.js';
 import { stopPlayback } from '../media/play.js';
 import { decode, VOICE_RATE } from '../media/voice.js';
+import { CLOUD } from '../media/cloud-voice.js';
 import { wavBytes } from '../media/pcm.js';
 import { saveBlob } from '../media/produce.js';
 import { base64ToBytes } from '../net.js';
@@ -18,7 +19,7 @@ const SAMPLES = [
   ['Kayıt metni', READING_TEXT],
 ];
 
-const ENGINES = { native: 'Cihaz sesi', gemini: 'Gemini yapay zekâ sesi', clone: 'Kendi sesimin kopyası', record: 'Sahneleri kendim okuyorum', none: 'Sessiz' };
+const ENGINES = { native: 'Cihaz sesi', gemini: CLOUD.gemini.label, elevenlabs: CLOUD.elevenlabs.label, googletts: CLOUD.googletts.label, clone: 'Kendi sesimin kopyası', record: 'Sahneleri kendim okuyorum', none: 'Sessiz' };
 
 export function myVoicePanel({ onUse }) {
   const v = () => state.settings.video;

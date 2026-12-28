@@ -4,7 +4,8 @@ export class HttpError extends Error {
   constructor(status, body, retryAfterMs) {
     let detail = '';
     try {
-      detail = JSON.parse(body)?.error?.message || '';
+      const o = JSON.parse(body);
+      detail = o?.error?.message || o?.detail?.message || '';
     } catch {
       detail = '';
     }

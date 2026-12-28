@@ -15,7 +15,8 @@ export const DEFAULTS = {
     ai: { provider: 'gemini', models: {}, customUrl: '' },
     video: {
       format: '9:16', quality: '1080', fps: 30, seconds: 75, fit: 'cover', zoom: 100,
-      language: 'tr-TR', dialect: '', voiceEngine: 'native', voice: '', geminiVoice: 'Kore', rate: 1, pitch: 1,
+      language: 'tr-TR', dialect: '', voiceEngine: 'native', voice: '', geminiVoice: 'Kore', geminiModel: 'gemini-3.8-flash-tts',
+      elevenModel: 'eleven_multilingual_v2', elevenVoice: '', googleModel: 'Chirp3-HD', googleVoice: '', rate: 1, pitch: 1,
       longMinutes: 0, headline: true, progressBar: true,
       captions: true, captionStyle: 'bold', captionColor: '#ffffff', captionHighlight: '#ffd400', captionOutline: '#000000',
       captionBox: '#080a0e', captionBoxOpacity: 72, captionScale: 100, captionFont: 'system', captionUppercase: false,

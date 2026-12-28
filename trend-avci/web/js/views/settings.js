@@ -4,16 +4,19 @@ import { call } from '../native.js';
 import { state, save } from '../store.js';
 import { PROVIDERS, listModels, generate, modelFor } from '../ai/providers.js';
 import { SOURCES, COUNTRIES } from '../sources/index.js';
+import { forgetVoices } from '../media/cloud-voice.js';
 import { openLink } from './common.js';
 
 const KEYS = [
   ['youtube', 'YouTube Data API anahtarı', 'https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'Ücretsiz. YouTube araması için gerekli.'],
   ['speech', 'Google mikrofonu (Cloud Speech-to-Text) anahtarı', 'https://console.cloud.google.com/apis/library/speech.googleapis.com', 'İsteğe bağlı. Ayda 60 dakikası ücretsiz; Google Cloud faturalandırmasının açık olmasını ister.'],
   ['gemini', 'Google Gemini anahtarı', PROVIDERS.gemini.keyUrl, 'Ücretsiz katman. Senaryo ve isteğe bağlı yapay zekâ sesi.'],
+  ['elevenlabs', 'ElevenLabs anahtarı', 'https://elevenlabs.io/app/developers/api-keys', 'Seslendirme. Ayda 10.000 kredi ücretsiz; ücretsiz plan ticari kullanıma izin vermez.'],
+  ['googletts', 'Google Cloud Text-to-Speech anahtarı', 'https://console.cloud.google.com/apis/library/texttospeech.googleapis.com', 'Seslendirme. Aylık ücretsiz hakkı geniştir; faturalandırmanın açık olmasını ister.'],
   ['groq', 'Groq anahtarı', PROVIDERS.groq.keyUrl, 'Ücretsiz katman.'],
   ['openrouter', 'OpenRouter anahtarı', PROVIDERS.openrouter.keyUrl, 'Ücretsiz modeller var.'],
   ['anthropic', 'Anthropic (Claude) anahtarı', PROVIDERS.anthropic.keyUrl, 'Ücretli; Claude aboneliğinden ayrıdır.'],
-  ['openai', 'OpenAI anahtarı', PROVIDERS.openai.keyUrl, 'Ücretli.'],
+  ['openai', 'OpenAI anahtarı', PROVIDERS.openai.keyUrl, 'Ücretli. Yalnız senaryo için.'],
   ['pexels', 'Pexels anahtarı', 'https://www.pexels.com/api/', 'Ücretsiz. Daha iyi stok görseller.'],
   ['pixabay', 'Pixabay anahtarı', 'https://pixabay.com/api/docs/', 'Ücretsiz. Daha iyi stok görseller.'],
 ];
@@ -39,6 +42,7 @@ export function settingsView(app) {
             if (!input.value.trim()) return;
             await call('secret.set', { name, value: input.value.trim() });
             input.value = '';
+            forgetVoices();
             toast('Anahtar şifreli kasaya kaydedildi.');
             await paintKeys();
           });

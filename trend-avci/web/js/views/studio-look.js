@@ -3,7 +3,9 @@ import { h, fill, clear, field, select, toggle, toast, clock, colorPicker, group
 import { state, save } from '../store.js';
 import { bytesToBase64 } from '../net.js';
 import { LANGUAGES, DIALECTS, languageInfo } from '../ai/script.js';
-import { GEMINI_VOICES, VOICE_RATE, deviceVoices, voicesFor, narrate } from '../media/voice.js';
+import { VOICE_RATE, deviceVoices, voicesFor, narrate } from '../media/voice.js';
+import { CLOUD, cloudVoices, estimate, hasSpeed } from '../media/cloud-voice.js';
+import { call } from '../native.js';
 import { dimensions, createRenderer, wordsPerLine, CAPTION_FONTS, CAPTION_STYLES } from '../media/render.js';
 import { generated, decodeImage } from '../media/visuals.js';
 import { stillFrame } from '../media/clips.js';
@@ -254,7 +256,27 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
   function voiceTab() {
     const engine = v().voiceEngine;
     let voiceField = null;
-    if (engine === 'gemini') voiceField = field('Gemini sesi', pickSetting(GEMINI_VOICES, 'geminiVoice', 'voice'), 'Gemini anahtarın gerekir; ücretsiz hakkı sınırlıdır.');
+    const cloud = CLOUD[engine];
+    const cloudNote = h('p', { class: 'hint' });
+    if (cloud) {
+      const holder = h('select', { 'aria-label': `${cloud.short} sesi`, onChange: (e) => set(cloud.voiceKey, e.target.value, 'voice') }, h('option', { value: '' }, 'Yükleniyor…'));
+      const say = (text) => fill(holder, h('option', { value: '' }, text));
+      const paintNote = (hasKey) => fill(cloudNote, hasKey ? '' : h('b', {}, `Önce Ayarlar’a ${cloud.short} anahtarını ekle. `), cloud.note, ' ', costText());
+      call('secret.list').then(async (keys) => {
+        const hasKey = Boolean(keys[cloud.key]);
+        paintNote(hasKey);
+        if (!hasKey && engine !== 'gemini') return say('Anahtar gerekiyor');
+        const list = await cloudVoices(engine, v());
+        if (!list.length) return say('Bu dilde ses yok');
+        fill(holder, list.map(([id, name]) => h('option', { value: id }, name)));
+        holder.value = list.some(([id]) => id === v()[cloud.voiceKey]) ? v()[cloud.voiceKey] : list[0][0];
+        return undefined;
+      }).catch((e) => { say('Sesler alınamadı'); toast(e.message, 'error', 9000); });
+      voiceField = [
+        field('Model', pickSetting(cloud.models.map(([id, name]) => [id, name]), cloud.modelKey, 'voice', paintTab)),
+        field(`${cloud.short} sesi`, holder),
+      ];
+    }
     if (engine === 'native') {
       const holder = h('select', { 'aria-label': 'Cihaz sesi', onChange: (e) => set('voice', e.target.value, 'voice') }, h('option', { value: '' }, 'Yükleniyor…'));
       deviceVoices().then((voices) => {
@@ -265,13 +287,39 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
       voiceField = field('Cihaz sesi', holder);
     }
 
+    // Senaryo varsa bütün video, yoksa bir dakikalık metin için yaklaşık ücret.
+    function costText() {
+      const chars = studio.script?.scenes.reduce((n, s) => n + s.narration.length, 0) || 0;
+      const usd = estimate(v(), chars || 840);
+      const amount = usd.toLocaleString('tr-TR', { maximumSignificantDigits: 2 });
+      return `Ücretsiz hakkın dışında ${chars ? `bu video (${chars.toLocaleString('tr-TR')} karakter)` : 'bir dakikalık ses'} yaklaşık ${amount} ABD doları.`;
+    }
+
+    const SAMPLE = 'Merhaba, bu seslendirmenin kısa bir örneğidir.';
+    const sampleText = () => studio.script?.scenes[0]?.narration.slice(0, 200) || SAMPLE;
+    const compareBox = h('div', { class: 'row wrap' });
+    const paintCompare = async () => {
+      const keys = await call('secret.list');
+      const ready = Object.entries(CLOUD).filter(([, c]) => keys[c.key]);
+      fill(compareBox,
+        playButton({ label: 'Cihaz sesi', load: async () => (await narrate([{ narration: sampleText() }], { ...v(), voiceEngine: 'native' }))[0].samples }),
+        ready.flatMap(([id, c]) => c.models.map(([model, name]) => playButton({
+          label: id === 'gemini' ? name : `${c.short} ${name}`,
+          load: async () => (await narrate([{ narration: sampleText() }], { ...v(), voiceEngine: id, [c.modelKey]: model }))[0].samples,
+        }))),
+        ready.length ? null : h('span', { class: 'hint' }, 'Yapay zekâ modellerini de duymak için Ayarlar’a Gemini, ElevenLabs veya Google Cloud anahtarı ekle.'));
+    };
+    const compare = h('details', { onToggle: () => { if (compare.open) paintCompare().catch((e) => toast(e.message, 'error')); } },
+      h('summary', {}, 'Ses modellerini karşılaştır'),
+      h('p', { class: 'hint' }, 'Aynı cümleyi farklı modellerden dinle. Her dinleme o servisin hakkından küçük bir pay kullanır.'),
+      compareBox);
+
     const listen = playButton({
       label: 'Sesi dinle', className: '',
       load: async () => {
         if (engine === 'record' || engine === 'none') throw new Error('Bu seçenekte örnek ses yok.');
         if (engine === 'clone' && !hasRecordings()) throw new Error('Önce “Kendi sesim” sayfasında iki kaydı yap.');
-        const text = studio.script?.scenes[0]?.narration.slice(0, 200) || 'Merhaba, bu seslendirmenin kısa bir örneğidir.';
-        const [part] = await narrate([{ narration: text }], v());
+        const [part] = await narrate([{ narration: sampleText() }], v());
         return part.samples;
       },
     });
@@ -286,16 +334,18 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
           paintTab();
         })),
         field('Ağız / üslup', pickSetting((DIALECTS[v().language] || ['']).map((d) => [d, d || 'Standart']), 'dialect', 'voice'), 'Yazım dilini etkiler; cihaz sesleri şiveyi taklit etmez.'),
-        field('Seslendirme', select([['native', 'Cihaz sesi (ücretsiz, çevrimdışı)'], ['gemini', 'Gemini yapay zekâ sesi'], ['clone', 'Kendi sesimin yapay zekâ kopyası'], ['record', 'Her sahneyi kendim okuyacağım'], ['none', 'Sessiz (yalnız altyazı)']], engine, async (x) => {
+        field('Seslendirme', select([['native', 'Cihaz sesi (ücretsiz, çevrimdışı)'], ...Object.entries(CLOUD).map(([id, c]) => [id, c.label]), ['clone', 'Kendi sesimin yapay zekâ kopyası'], ['record', 'Her sahneyi kendim okuyacağım'], ['none', 'Sessiz (yalnız altyazı)']], engine, async (x) => {
           if (x === 'clone' && !(await confirmCloneConsent())) return paintTab();
           await set('voiceEngine', x, 'engine');
           return paintTab();
         })),
         voiceField,
-        ['native', 'gemini', 'clone'].includes(engine) ? field('Konuşma hızı', range(v, 'rate', 0.7, 1.4, 0.05, (x) => `${Number(x).toFixed(2)}×`, 'voice')) : null,
+        engine === 'native' || engine === 'clone' || (cloud && hasSpeed(v())) ? field('Konuşma hızı', range(v, 'rate', 0.7, 1.4, 0.05, (x) => `${Number(x).toFixed(2)}×`, 'voice')) : null,
         engine === 'native' ? field('Ses perdesi', range(v, 'pitch', 0.7, 1.4, 0.05, (x) => Number(x).toFixed(2), 'voice')) : null),
+      cloud ? cloudNote : null,
       h('div', { class: 'row wrap' }, listen,
-        h('button', { type: 'button', class: 'open-my-voice', onClick: onMyVoice }, '🎙 Kendi sesim (kaydet ve dene)')));
+        h('button', { type: 'button', class: 'open-my-voice', onClick: onMyVoice }, '🎙 Kendi sesim (kaydet ve dene)')),
+      compare);
   }
 
   function captionsTab() {

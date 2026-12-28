@@ -1,16 +1,11 @@
-// Seslendirme: cihaz sesleri, Gemini sesleri, kendi sesinin kopyası, kendi kaydın veya sessiz (yalnız altyazı).
+// Seslendirme: cihaz sesleri, yapay zekâ sesleri (Gemini, ElevenLabs, Google Cloud), kendi sesinin kopyası, kendi kaydın veya sessiz (yalnız altyazı).
 import { call } from '../native.js';
-import { base64ToBytes, postJson, HttpError } from '../net.js';
-import { rateLimitFrom } from '../ai/providers.js';
+import { base64ToBytes } from '../net.js';
 import { countWords, languageInfo } from '../ai/script.js';
 import { speechSpans, resample } from './pcm.js';
 import { clonedSpeech } from '../ai/voiceclone.js';
+import { CLOUD, cloudSpeech, geminiSpeech, modelOf } from './cloud-voice.js';
 
-export const GEMINI_VOICES = [
-  ['Kore', 'Kore (kadın, net)'], ['Aoede', 'Aoede (kadın, sıcak)'], ['Leda', 'Leda (kadın, genç)'], ['Zephyr', 'Zephyr (kadın, parlak)'],
-  ['Puck', 'Puck (erkek, neşeli)'], ['Charon', 'Charon (erkek, bilgi verici)'], ['Fenrir', 'Fenrir (erkek, heyecanlı)'], ['Orus', 'Orus (erkek, tok)'],
-];
-const TTS_MODELS = ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
 export const VOICE_RATE = 24000;
 
 let voiceCache = null;
@@ -90,23 +85,6 @@ export function splitPoints(samples, sampleRate, weights) {
   return points;
 }
 
-async function geminiSpeech(text, voice) {
-  let lastError;
-  for (const model of TTS_MODELS) {
-    try {
-      const res = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        contents: [{ parts: [{ text }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-      }, { auth: 'gemini', timeoutMs: 180000 });
-      return await audioFrom(res);
-    } catch (err) {
-      lastError = err;
-      if (!(err instanceof HttpError && err.status === 404)) break;
-    }
-  }
-  throw rateLimitFrom(lastError) || lastError;
-}
-
 export async function audioFrom(res) {
   const data = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
   if (!data) throw new Error('Gemini ses döndürmedi.');
@@ -173,12 +151,24 @@ export async function narrate(scenes, v, { recordings = [], signal, onProgress =
       const text = group.map((i) => scenes[i].narration).join('\n\n');
       const speak = v.voiceEngine === 'clone'
         ? () => clonedSpeech(text, { style: v.rate > 1.1 ? 'brisk and engaging' : 'natural and engaging storytelling' })
-        : () => geminiSpeech(`Read this ${english} narration as an engaging storyteller${v.dialect ? ` using ${v.dialect}` : ''}${pace}. Pause for a moment between paragraphs.\n\n${text}`, v.geminiVoice);
+        : async () => audioFrom(await geminiSpeech(v, text, `Engaging ${english} storyteller${v.dialect ? ` using ${v.dialect}` : ''}${pace}. Pause for a moment between paragraphs.`));
       const whole = await patiently(speak, { signal, onWait });
       const points = splitPoints(whole, VOICE_RATE, group.map((i) => scenes[i].narration.length));
       group.forEach((i, k) => { out[i] = tighten(whole.slice(points[k], points[k + 1])); });
       done += group.length;
       onProgress(done / scenes.length);
+    }
+    return out;
+  }
+  if (CLOUD[v.voiceEngine]) {
+    // Sahne sahne istenir; böylece sahne sınırları kesin olur ve altyazı kaymaz.
+    for (let i = 0; i < scenes.length; i += 1) {
+      signal?.throwIfAborted();
+      const { bytes, pcm } = await patiently(() => cloudSpeech(v, scenes[i].narration, {
+        before: scenes[i - 1]?.narration, after: scenes[i + 1]?.narration,
+      }), { signal, onWait });
+      out.push(tighten(pcm ? pcmSamples(bytes, VOICE_RATE) : await decode(bytes)));
+      onProgress((i + 1) / scenes.length);
     }
     return out;
   }
@@ -199,5 +189,6 @@ export async function narrate(scenes, v, { recordings = [], signal, onProgress =
 // Hazırlanan sesin hâlâ geçerli olup olmadığını anlamak için imza.
 export const narrationKey = (script, v, recordings = []) => JSON.stringify([
   script.scenes.map((s) => s.narration), v.voiceEngine, v.voice, v.geminiVoice, v.rate, v.pitch, v.language, v.dialect,
+  CLOUD[v.voiceEngine] ? [modelOf(v)[0], v.elevenVoice, v.googleVoice] : 0,
   v.voiceEngine === 'record' ? script.scenes.map((_, i) => recordings[i]?.size || 0) : 0,
 ]);

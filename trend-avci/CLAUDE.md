@@ -1,17 +1,18 @@
-# Trend Avcı (sıfırdan yazım)
+# Trend Avcı (1.2.0 üzerine)
 
 Kullanıcıyla Türkçe konuş; yazılımcı değil. Önce docs/SARTNAME.md ve docs/ISTEKLER.md dosyalarını oku.
 Güvenlik bölümü zorunlu. Yalnız Windows için derle; APK'yı kullanıcı "yap" deyince yap.
 Küçük aşamalarla ilerle, her aşamada çalışan bir uygulama bırak ve test yaz. Dış servislerin adreslerini,
 model adlarını, fiyat ve sınırlarını resmî sayfadan doğrula. Anahtarları sohbete isteme. Denenmeyeni söyle.
 
+Temel, kullanıcının kendi 1.2.0 programıdır: görünümünü ve davranışını koru, sıfırdan yazma.
+
 ## Kod düzeni
-- `src/main/kasa.js` şifreli kasa · `ag-kapisi.js` internete çıkan tek yer · `kaynaklar.js` arama kaynakları ·
-  `islemler.js` arayüzün çağırabildiği kapalı işlem listesi · `main.js` pencere ve Electron koruması · `src/ui` arayüz.
-- Yeni site eklemek: `kaynaklar.js` içinde `host` ile birlikte. Yeni anahtar: `anahtarlar.js`. Yeni ses modeli: `ses.js` içinde `MOTORLAR`.
-- Uygulama çalışırken hiçbir npm paketine bağlı değildir; paket eklemeden önce gerekçesini yaz.
-- Sıradaki iş için `docs/YOL-HARITASI.md`'ye bak.
+- `desktop/` Electron: `core/vault.js` kasa · `core/netguard.js` internete çıkan tek yer · `core/api.js` kapalı işlem listesi.
+- `web/js/` arayüz (paketleyici yok): `views/` ekranlar · `media/` ses, altyazı, video · `ai/` senaryo · `sources/` arama · `auto/` otomatik mod.
+- Yapay zekâ sesleri `web/js/media/cloud-voice.js` içindeki `CLOUD` tablosunda. Yeni anahtar üç yere eklenir:
+  `vault.js` SECRET_NAMES, `netguard.js` AUTH ve BUILTIN_HOSTS, `views/settings.js` KEYS.
+- Paket adı, `productName` ve kurulum klasörü değişirse eski kasa bulunamaz; değiştirme.
 
 ## Komutlar
-- `npm start` · `npm test` · `npm run kaynak-dene` (gerçek siteler) · `npm run derle` (`dist/` içine kurulum EXE'si)
-- `npm run test:arayuz`: Playwright ister; Linux'ta root olmayan kullanıcıyla ve `xvfb-run` ile (sandbox zorunlu).
+README.md'ye bak.
