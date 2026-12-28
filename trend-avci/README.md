@@ -1,11 +1,12 @@
-# Trend Avcı 1.3.0
+# Trend Avcı 1.4.0
 
-Kullanıcının Trend Avcı 1.2.0 programının devamı. Ekranlar ve kayıtlar aynıdır; seslendirmeye birden fazla
-yapay zekâ modeli eklendi (Gemini 3.8, ElevenLabs, Google Cloud).
+Kullanıcının Trend Avcı programının devamı: konu bulur, puanlar, senaryo yazar, seslendirir ve altyazılı video üretir.
+1.4.0: parolasız açılış, seçilebilir kayıt klasörü, her üretime ayrı klasör, telifsiz müzik arşivi, yeni görsel kaynakları,
+Azure ve Cartesia sesleri, ajan ekleme, dikkat puanı, benzer öneriler, şablonlar, hızlı/toplu üretim ve yeni görünüm.
 
 ## Kurulum
-`TrendAvci-Kurulum-1.3.0.exe` dosyasına çift tıklayın. 1.2.0'ın üzerine kurulur, kasanıza dokunmaz.
-İmzasız olduğu için Windows SmartScreen uyarı gösterebilir.
+`TrendAvci-Kurulum-1.4.0.exe` dosyasına çift tıklayın. Eski sürümün üzerine kurulur, kasanıza dokunmaz. Eski parola son bir kez
+sorulur. İmzasız olduğu için Windows SmartScreen uyarı gösterebilir.
 
 ## Geliştirme
 - `npm install`, `npm start`, `npm test`

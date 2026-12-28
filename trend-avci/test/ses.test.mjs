@@ -99,3 +99,33 @@ test('ağ kapısı: yeni anahtarlar yalnız kendi adresine gider', async () => {
   await assert.rejects(new NetGuard({ vault: g.vault, transport: g.transport, lookup: async () => [{ address: '192.168.1.1' }] })
     .fetch({ url: 'https://api.elevenlabs.io/' }), (e) => e.code === 'PRIVATE');
 });
+
+test('kendi sesim: bölünemeyen ses sahne sahne yeniden istenir, değişmeyen sahne tekrar üretilmez', async () => {
+  // Uzunluğu metinle orantılı, duraklaması olmayan ses: grup bölünemez.
+  sifirla((p) => {
+    const metin = JSON.parse(p.body).contents[0].parts[0].text;
+    return { body: JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: ton(Math.max(1, Math.round(metin.length / 14))) } }] } }] }) };
+  });
+  state.voice = { sample: 'x'.repeat(80), consent: 'y', key: 'voicekey_2', keyAt: Date.now() };
+  const uzun = ['Gökyüzü gündüz mavi görünür çünkü ışık havada saçılır.', 'Akşam olunca ışık daha uzun yol alır ve kızıl görünür.'].map((narration) => ({ narration }));
+  const y = await narrate(uzun, ayar({ voiceEngine: 'clone' }));
+  assert.equal(y.length, 2);
+  const metinler = giden.map((g) => g.json.contents[0].parts[0].text);
+  assert.deepEqual(metinler, [uzun.map((s) => s.narration).join('\n\n'), ...uzun.map((s) => s.narration)]);
+  assert.ok(giden.every((g) => !g.json.contents[0].parts[0].speechMetadata?.style), 'kopya sese ek üslup yazılmaz');
+  uzun[1].narration = 'Bu cümle sonradan değiştirildi ve yeniden okunacak.';
+  giden.length = 0;
+  await narrate(uzun, ayar({ voiceEngine: 'clone', voiceCare: 'scene' }));
+  assert.deepEqual(giden.map((g) => g.json.contents[0].parts[0].text), [uzun[1].narration]);
+});
+
+test('Azure ve Cartesia: istek biçimi', async () => {
+  sifirla((p) => ({ body: p.url.endsWith('/voices/list') ? JSON.stringify([{ ShortName: 'tr-TR-EmelNeural', LocalName: 'Emel', Locale: 'tr-TR', Gender: 'Female' }]) : p.url.includes('/voices?') ? JSON.stringify({ data: [{ id: 'abcdefgh-1', name: 'Ada', language: 'tr' }] }) : ton() }));
+  assert.deepEqual(await cloudVoices('azure', ayar({ azureRegion: 'westeurope' })), [['tr-TR-EmelNeural', 'Emel (kadın)']]);
+  await narrate([{ narration: 'Bir & iki <üç> burada.' }], ayar({ voiceEngine: 'cartesia' }));
+  const g = giden.at(-1);
+  assert.equal(g.auth, 'cartesia');
+  assert.equal(g.json.language, 'tr');
+  assert.equal(g.json.voice, 'abcdefgh-1');
+  assert.equal(g.json.output_format.encoding, 'pcm_s16le');
+});

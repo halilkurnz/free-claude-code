@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.2.0)
+# Trend Avcı: ürün şartnamesi (1.4.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 
@@ -65,9 +65,20 @@ bitince bekler, yenilenince kuyruktan sürdürür; günlük (log). Uygulama aç�
   özel sunucu, yok), kaynaklar, ülke, RSS, marka, güvenlik (otomatik kilit 10 dk, ekran görüntüsü engeli).
 - Komut: "ara …", "video …", "otomatik başlat/durdur", "konu ekle …", "not …", "yardım".
 
+### 1.4.0 ile eklenenler
+- Keşfet: 0–100 dikkat puanı ve nedeni, aynı konunun birleşmesi, kart/liste/sıkışık görünüm, sıralama ve süzgeçler, çoklu seçim, hızlı üretim.
+- Stüdyo: adım adım sayfalar; Müzik sekmesi (8 tarz, telifsiz arşiv, sık kullanılanlar, kendi dosyan); görsel türleri ve kaynak durumu; şablonlar.
+- Ses: Azure, Cartesia ve ajan sesleri. Kendi sesi: duraklamadan bölme, sahne sahne seçeneği, eksik sesi yenileme.
+- Otomatik: yalnız bul / bana sor / tam otomatik, puanlı sıra, en düşük puan, yasaklı sözcük, üretim saatleri, şablon.
+- Kayıtlar: ayrıntı, oynat, klasör, sil (geri dönüşüm kutusu), senaryoyu yeniden aç, benzer öneriler.
+- Ayarlar: Genel (kayıt klasörü, parola), Servisler, Ajanlar, Kaynaklar, Marka.
+- Her üretim tek klasör: video, altyazılar, metin.
+
 ## 4. Güvenlik (zorunlu)
 "Güvenlik açıklarını tara. Başka bir kişi tarafından ulaşılabilir olmasın. Saldırılara karşı güvenli bir
 programlar olsun."
+- **İstisna (kullanıcının isteği, 1.4.0):** program açılışta parola sormaz; kasa anahtarı Windows hesabına bağlı (DPAPI) saklanır.
+  İsteyen parola koyabilir. Aşağıdakilerin hepsi geçerliliğini korur.
 - Parola (en az 8) → scrypt → AES-256-GCM kasa; yanlış parolada artan bekleme; OS anahtar deposuna bağlama.
 - Arayüz internete doğrudan çıkamaz; tek yerel ağ kapısı: izin listesi, yalnız https, yerel IP engeli,
   her anahtar yalnız kendi şirketine, yeni adres için kullanıcı onayı.

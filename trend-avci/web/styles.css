@@ -537,3 +537,6 @@ button.more { align-self: center; }
   .record-more { padding-left: 0; }
   .toolbar > select { flex: 1; }
 }
+.item-row.list { flex-direction: row; }
+.toolbar-main.search-line { min-width: 330px; }
+.step.done .step-no { color: var(--bg); }

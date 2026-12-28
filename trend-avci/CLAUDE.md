@@ -11,7 +11,9 @@ Temel, kullanıcının kendi 1.2.0 programıdır: görünümünü ve davranış�
 - `desktop/` Electron: `core/vault.js` kasa · `core/netguard.js` internete çıkan tek yer · `core/api.js` kapalı işlem listesi.
 - `web/js/` arayüz (paketleyici yok): `views/` ekranlar · `media/` ses, altyazı, video · `ai/` senaryo · `sources/` arama · `auto/` otomatik mod.
 - Yapay zekâ sesleri `web/js/media/cloud-voice.js` içindeki `CLOUD` tablosunda. Yeni anahtar üç yere eklenir:
-  `vault.js` SECRET_NAMES, `netguard.js` AUTH ve BUILTIN_HOSTS, `views/settings.js` KEYS.
+  `vault.js` SECRET_NAMES, `netguard.js` AUTH ve BUILTIN_HOSTS, `views/settings.js` GROUPS.
+- Görsel kaynakları `media/visuals.js`, müzik `media/music.js`, dış ajanlar `ai/agents.js`, konu puanı `sources/score.js`, hızlı üretim `quick.js`.
+- Açılışta parola istenmez (kullanıcının isteği); veri anahtarı DPAPI ile korunur (`auto.bin`). İsteyen Ayarlar’dan parola koyar.
 - Paket adı, `productName` ve kurulum klasörü değişirse eski kasa bulunamaz; değiştirme.
 
 ## Komutlar
