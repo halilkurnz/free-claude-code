@@ -44,7 +44,10 @@ export async function searchMusic(q, page = 1) {
   const settled = await Promise.allSettled([openverse(q, page), commons(q, page)]);
   const items = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   const failed = settled.filter((r) => r.status === 'rejected');
-  if (!items.length && failed.length) throw failed[0].reason;
+  if (!items.length && failed.length) {
+    if (failed.some((r) => r.reason?.status === 429)) throw new Error('Müzik arşivinin ücretsiz arama sınırı şu an dolu. Biraz sonra tekrar dene ya da “Programın çaldığı müzik” seçeneğini kullan.');
+    throw failed[0].reason;
+  }
   return items;
 }
 

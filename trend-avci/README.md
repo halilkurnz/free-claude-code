@@ -1,11 +1,11 @@
-# Trend Avcı 1.4.0
+# Trend Avcı 1.4.1
 
 Kullanıcının Trend Avcı programının devamı: konu bulur, puanlar, senaryo yazar, seslendirir ve altyazılı video üretir.
 1.4.0: parolasız açılış, seçilebilir kayıt klasörü, her üretime ayrı klasör, telifsiz müzik arşivi, yeni görsel kaynakları,
 Azure ve Cartesia sesleri, ajan ekleme, dikkat puanı, benzer öneriler, şablonlar, hızlı/toplu üretim ve yeni görünüm.
 
 ## Kurulum
-`TrendAvci-Kurulum-1.4.0.exe` dosyasına çift tıklayın. Eski sürümün üzerine kurulur, kasanıza dokunmaz. Eski parola son bir kez
+`TrendAvci-Kurulum-1.4.1.exe` dosyasına çift tıklayın. Eski sürümün üzerine kurulur, kasanıza dokunmaz. Eski parola son bir kez
 sorulur. İmzasız olduğu için Windows SmartScreen uyarı gösterebilir.
 
 ## Geliştirme

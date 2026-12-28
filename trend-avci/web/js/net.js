@@ -9,7 +9,7 @@ export class HttpError extends Error {
     } catch {
       detail = '';
     }
-    super(`Sunucu hatası ${status}${detail ? `: ${detail.slice(0, 220)}` : ''}`);
+    super(`${status === 429 ? 'Bu servisin kullanım sınırı şu an dolu, biraz sonra tekrar dene' : `Sunucu hatası ${status}`}${detail ? `: ${detail.slice(0, 220)}` : ''}`);
     this.code = 'HTTP';
     this.status = status;
     this.body = body;

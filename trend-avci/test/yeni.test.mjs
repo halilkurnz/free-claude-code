@@ -13,7 +13,7 @@ globalThis.window ||= {};
 const { rate, isDull, alike, keywords } = await import('../web/js/sources/score.js');
 const { pauseSplit, splitLooksRight, soundsComplete } = await import('../web/js/media/voice.js');
 const { parseIdeas } = await import('../web/js/ai/ideas.js');
-const { chain, sceneType } = await import('../web/js/media/visuals.js');
+const { chain, sceneType, nasaOwned, nasaRendition } = await import('../web/js/media/visuals.js');
 const { alignMarks } = await import('../web/js/media/align.js');
 const { state } = await import('../web/js/store.js');
 const { engine } = await import('../web/js/auto/engine.js');
@@ -101,6 +101,16 @@ test('görsel: kaynaklar anahtara göre, türler çeşitli', () => {
   assert.equal(chain('auto', {}, { type: 'photo', query: 'mars planet' })[0], 'nasa');
   assert.ok(!chain('auto', {}, { type: 'photo', off: ['openverse'] }).includes('openverse'));
   assert.ok(new Set(Array.from({ length: 6 }, (_, i) => sceneType('variety', i))).size >= 4);
+});
+
+test('NASA: başka kurumun görüntüsü alınmaz, yeterli boy seçilir', () => {
+  assert.equal(nasaOwned({ nasa_id: 'KSC-1-Rocket_Lab_PREFIRE', photographer: 'Rocket Lab', title: 'Launch' }), false);
+  assert.equal(nasaOwned({ nasa_id: 'x', secondary_creator: 'ESA/Hubble', title: 'Nebula' }), false);
+  assert.equal(nasaOwned({ nasa_id: 'PIA1', secondary_creator: 'NASA/JPL/Cornell', title: 'Mars', description: 'Messages from Mars' }), true);
+  const l = (w, s = 1) => ({ href: `http://images-assets.nasa.gov/a/${w}.jpg`, width: w, height: 500, size: s });
+  assert.match(nasaRendition([l(640), l(1920), l(3000)]), /^https:.*1920\.jpg$/);
+  assert.match(nasaRendition([l(640), l(1024)]), /1024/);
+  assert.equal(nasaRendition([l(640)]), '');
 });
 
 test('altyazı: sözcük zamanları metne oturur', () => {

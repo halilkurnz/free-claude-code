@@ -82,15 +82,26 @@ async function openverse(query, orientation, type) {
 const secure = (url) => String(url || '').replace(/^http:/, 'https:').replace(/ /g, '%20');
 const nasaCredit = (d, word) => ({ text: `${word}: ${plain(d.title).slice(0, 100)} (NASA)`, license: 'NASA (genellikle telifsiz)', url: `https://images.nasa.gov/details/${encodeURIComponent(d.nasa_id)}` });
 
-// Telif sahibi NASA olmayan kayıtlar açıklamasında © ile belirtilir; onlar alınmaz.
-const nasaItems = async (query, type) => ((await getJson(`https://images-api.nasa.gov/search?media_type=${type}&page_size=20&q=${encodeURIComponent(query)}`)).collection?.items || [])
-  .filter((i) => i.data?.[0]?.nasa_id && !/©|copyright/i.test(`${i.data[0].description} ${i.data[0].secondary_creator || ''}`));
+// NASA arşivinde başka kurumların çektikleri de var. Telif işareti ya da şirket adı taşıyanlar alınmaz.
+const NOT_NASA = /©|copyright|courtesy of|\b(rocket ?lab|space ?x|united launch alliance|\bula\b|blue origin|boeing|northrop|lockheed|virgin galactic|getty|reuters|associated press|roscosmos|esa|jaxa|csa)\b/i;
+export function nasaOwned(d) {
+  const owner = [d.photographer, d.secondary_creator, d.title, d.nasa_id].join(' ').replace(/_/g, ' ');
+  return !NOT_NASA.test(owner) && !/©|copyright|courtesy of/i.test(d.description || '');
+}
+
+const nasaItems = async (query, type) => ((await getJson(`https://images-api.nasa.gov/search?media_type=${type}&page_size=40&q=${encodeURIComponent(query)}`)).collection?.items || [])
+  .filter((i) => i.data?.[0]?.nasa_id && nasaOwned(i.data[0]))
+  .filter((i, n, all) => all.findIndex((x) => x.data[0].title === i.data[0].title) === n); // aynı görüntünün kopyaları
+
+// Yeterince büyük olan en küçük sürüm; yoksa en büyüğü. Çok küçük fotoğraflar alınmaz.
+export function nasaRendition(links = []) {
+  const long = (l) => Math.max(l.width || 0, l.height || 0);
+  const usable = links.filter((l) => /\.(jpe?g|png)$/i.test(l.href) && long(l) >= 900 && !(l.size > 12e6)).sort((a, b) => long(a) - long(b));
+  return secure((usable.find((l) => long(l) >= 1600) || usable[usable.length - 1])?.href);
+}
 
 async function nasa(query) {
-  return (await nasaItems(query, 'image')).flatMap((i) => {
-    const thumb = secure(i.links?.find((l) => /~(thumb|small|medium|large)\.jpg$/.test(l.href))?.href);
-    return thumb ? [{ url: thumb.replace(/~\w+\.jpg$/, '~large.jpg'), more: [thumb.replace(/~\w+\.jpg$/, '~medium.jpg'), thumb], credit: nasaCredit(i.data[0], 'Görsel') }] : [];
-  });
+  return (await nasaItems(query, 'image')).map((i) => ({ url: nasaRendition(i.links), credit: nasaCredit(i.data[0], 'Görsel') })).filter((c) => c.url);
 }
 
 async function nasaVideo(query) {
@@ -153,19 +164,6 @@ async function loadImage(url, credit) {
   const blob = new Blob([bytes], { type: type || 'image/jpeg' });
   (await decodeImage(blob)).close(); // bozuk dosyayı şimdi ele
   return imageVisual(blob, credit);
-}
-
-// Aday dosyanın daha küçük sürümleri varsa sırayla denenir.
-async function loadAny(candidate) {
-  let last;
-  for (const url of [candidate.url, ...(candidate.more || [])]) {
-    try {
-      return await loadImage(url, candidate.credit);
-    } catch (err) {
-      last = err;
-    }
-  }
-  throw last;
 }
 
 async function loadVideo(url, credit) {
@@ -364,7 +362,7 @@ export async function gatherVisuals(scenes, {
             tries += 1;
             if (tries > 3) break;
             try {
-              if (type !== 'video') return await loadAny(candidate);
+              if (type !== 'video') return await loadImage(candidate.url, candidate.credit);
               const url = candidate.resolve ? await candidate.resolve() : candidate.url;
               if (url) return await loadVideo(url, candidate.credit);
             } catch (err) {
