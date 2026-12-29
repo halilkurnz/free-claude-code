@@ -1,7 +1,7 @@
 {
   "name": "trend-avci",
   "productName": "Trend Avci",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Trend arama ve ozgun video uretimi",
   "main": "desktop/main.js",
   "author": "Trend Avci",

@@ -25,3 +25,11 @@ Model dosyaları yaklaşık 10 GB; GitHub tek dosyada 100 MB'tan büyüğünü k
 Google Lyria 3.5 (`lyria-3.5`): şarkı başına yaklaşık 0,08 ABD doları, ücretsiz hakkı yok. Model adı Google'ın belgesinden; 3.5'in fiyatı ikincil
 kaynaktan (https://cellcog.ai/blog/lyria-3-5/), okunabilen resmî fiyat sayfası yalnız Lyria 3'ü gösteriyordu.
 ACE Music'in yeni bulut API'si kullandıkça ödemeli göründüğü için eklenmedi.
+
+## Gerçek kurulum denemesi (30 Aralık 2026, GTX 1070 8 GB, 8 GB RAM)
+Paket 2,4 GB (açılınca 7,6 GB), modeller ayrıca 10,09 GB. Programın gönderdiği istek türleri doğrudan sunucuya gönderildi:
+60 sn sözlü 28 sn'de, 120 sn enstrümantal 49 sn'de, örnek sesli 30 sn 20 sn'de, 180 sn sözlü 73 sn'de üretildi.
+- Paketin `start_api_server.bat` dosyası bu bilgisayarda bellek yetmediği için çöktü. `araclar/ace-step/` içindeki iki dosya az bellekle açar;
+  `ACE-Step-1.5` klasörünün yanına konur ve modellerin önceden inmiş olması gerekir. Yalnız bu bilgisayarda denendi.
+- WAV çıktısı 32 bit, saniyede 384 KB: program 90 saniyeden uzunda MP3 ister, yoksa 40 MB yanıt sınırı aşılır.
+- Bellek hatasından sonra gelen istek takılabiliyor; ACE-Step kapatılıp yeniden açılmalı.

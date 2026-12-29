@@ -75,8 +75,8 @@ export function musicView(app) {
     return h('div', { class: 'notice music-setup' },
       h('b', {}, 'ACE-Step’i bir kez kur'),
       h('ol', {},
-        h('li', {}, 'Resmî Windows paketini indir ve bir klasöre çıkar. Yaklaşık 10 GB boş yer ister. (.7z dosyasını açmak için 7-Zip gerekebilir.)'),
-        h('li', {}, 'Klasördeki “start_api_server.bat” dosyasını aç. İlk açılışta modelleri indirir, uzun sürebilir. Pencere açık kalmalı.'),
+        h('li', {}, 'Resmî Windows paketini indir ve bir klasöre çıkar. Paket ve modeller yaklaşık 20 GB boş yer ister. (.7z dosyasını açmak için 7-Zip gerekebilir.)'),
+        h('li', {}, '“ACE-Step-baslat.bat” dosyan varsa onu, yoksa paketteki “start_api_server.bat” dosyasını aç. İlk açılışta modeller iner, uzun sürebilir; sonraki açılışlar 1-2 dakika. Pencere açık kalmalı.'),
         h('li', {}, 'Buraya dönüp “Bağlan”a bas.')),
       h('p', { class: 'hint' }, 'En az 4 GB bellekli NVIDIA ekran kartı önerilir. Ekran kartın uygun değilse “internet sitesinde” seçeneğini kullan. Adı benzeyen başka sitelerden indirme.'),
       h('div', { class: 'row wrap' },
@@ -86,7 +86,7 @@ export function musicView(app) {
         h('button', { type: 'button', class: 'small', onClick: () => run(async () => {
           memory.ace = await aceConnect();
           paint();
-          if (memory.ace.approved && !memory.ace.ready) throw new Error('ACE-Step’e ulaşılamadı. “start_api_server.bat” penceresi açık mı? İlk açılışta modellerin inmesini bekle.');
+          if (memory.ace.approved && !memory.ace.ready) throw new Error('ACE-Step’e ulaşılamadı. ACE-Step penceresi açık mı? Açtıktan sonra 1-2 dakika bekle; ilk açılışta modellerin inmesi daha uzun sürer.');
         }) }, 'Bağlan')));
   }
 

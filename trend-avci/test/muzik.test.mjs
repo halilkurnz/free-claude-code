@@ -83,6 +83,9 @@ test('ACE-Step isteği: sözlü ve enstrümantal ayrılır', () => {
   assert.equal(plain.lyrics, '[Instrumental]');
   assert.match(plain.prompt, /no vocals/);
   assert.equal(engines.aceFields({ ...o, seconds: 600 }).audio_format, 'mp3');
+  // 32 bit, 48 kHz, iki kanal WAV 40 MB yanıt sınırını yaklaşık 109. saniyede aşar.
+  assert.equal(engines.aceFields({ ...o, seconds: 60 }).audio_format, 'wav');
+  assert.equal(engines.aceFields({ ...o, seconds: 120 }).audio_format, 'mp3');
   assert.match(engines.lyriaPrompt({ ...o, vocal: false }), /2 minutes[^]*Instrumental only/);
   // Örnek parça, programın 2 MB istek sınırına sığmalı.
   assert.ok(engines.referenceClip(new Float32Array(32000 * 90), 32000).length < 2 * 1024 * 1024 - 5000);

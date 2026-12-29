@@ -1,14 +1,15 @@
-# Trend Avcı 1.7.0
+# Trend Avcı 1.7.1
 
 Kullanıcının Trend Avcı programının devamı: konu bulur, puanlar, senaryo yazar, seslendirir ve altyazılı video üretir.
 1.6.0: videolardan bağımsız Müzik sekmesi (enstrümantal ve sözlü).
 1.4.0: parolasız açılış, seçilebilir kayıt klasörü, her üretime ayrı klasör, telifsiz müzik arşivi, yeni görsel kaynakları,
 Azure ve Cartesia sesleri, ajan ekleme, dikkat puanı, benzer öneriler, şablonlar, hızlı/toplu üretim ve yeni görünüm.
 1.5.0: Atölye. Uzun video dosyasındaki önemli anları bulur, seçilenlerden kısa video yapar.
+1.7.1: Müzik sekmesi gerçek ACE-Step kurulumuna uyduruldu.
 1.7.0: Atölye dublajı (başka dilde seslendirme, süreye oturan çeviri) ve çeviri altyazı.
 
 ## Kurulum
-`TrendAvci-Kurulum-1.7.0.exe` dosyasına çift tıklayın. Eski sürümün üzerine kurulur, kasanıza dokunmaz. Eski parola son bir kez
+`TrendAvci-Kurulum-1.7.1.exe` dosyasına çift tıklayın. Eski sürümün üzerine kurulur, kasanıza dokunmaz. Eski parola son bir kez
 sorulur. İmzasız olduğu için Windows SmartScreen uyarı gösterebilir.
 
 ## Geliştirme

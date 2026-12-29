@@ -36,7 +36,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
   signal?.addEventListener('abort', stop, { once: true });
 });
 
-const UNREACHABLE = 'ACE-Step’e ulaşılamadı. Bilgisayarında “start_api_server.bat” dosyasını açıp penceresinde hazır olduğunu yazana kadar bekle, sonra tekrar dene.';
+const UNREACHABLE = 'ACE-Step’e ulaşılamadı. Bilgisayarında ACE-Step’i aç (klasöründe “ACE-Step-baslat.bat” varsa onu, yoksa “start_api_server.bat” dosyasını), 1-2 dakika bekle, sonra tekrar dene.';
 
 export async function aceReady() {
   const { hosts } = await call('net.approved');
@@ -64,7 +64,7 @@ export function referenceClip(samples, rate, seconds = 30, target = 32000) {
 export function aceFields(o) {
   const fields = {
     prompt: caption({ ...o, bpm: 0, key: null }), lyrics: o.vocal ? o.lyrics : '[Instrumental]',
-    vocal_language: o.vocal ? o.language : 'unknown', audio_duration: o.seconds, audio_format: o.seconds > 180 ? 'mp3' : 'wav' /* yanıt sınırı 40 MB */, batch_size: 1,
+    vocal_language: o.vocal ? o.language : 'unknown', audio_duration: o.seconds, audio_format: o.seconds > 90 ? 'mp3' : 'wav' /* yanıt sınırı 40 MB; ACE-Step WAV'ı saniyede 384 KB */, batch_size: 1,
   };
   if (o.bpm) fields.bpm = o.bpm;
   if (Number.isInteger(o.key)) fields.key_scale = `${keyNameEn(o.key, o.scale)}`;
@@ -93,7 +93,7 @@ export async function aceGenerate(o, { signal, onProgress = () => {} } = {}) {
   if (!task) throw new Error('ACE-Step beklenmeyen bir yanıt verdi.');
   const started = Date.now();
   let misses = 0;
-  while (Date.now() - started < 45 * 60000) {
+  while (Date.now() - started < 30 * 60000) {
     await wait(2500, signal);
     const minutes = Math.floor((Date.now() - started) / 60000);
     onProgress(`Yapay zekâ besteliyor (${minutes ? `${minutes} dk` : 'ilk seferinde model yüklenir, uzun sürebilir'})`, null);
@@ -106,7 +106,7 @@ export async function aceGenerate(o, { signal, onProgress = () => {} } = {}) {
       if (misses >= 6) throw new Error(UNREACHABLE);
       continue;
     }
-    if (row?.status === 2) throw new Error('ACE-Step bu müziği üretemedi. Süreyi kısaltıp tekrar dene; ayrıntı ACE-Step penceresinde yazar.');
+    if (row?.status === 2) throw new Error('ACE-Step bu müziği üretemedi. Büyük olasılıkla ekran kartının belleği yetmedi: ACE-Step penceresini kapatıp yeniden aç, ağır programları kapat ve daha kısa bir süre dene.');
     if (row?.status !== 1) continue;
     const result = (typeof row.result === 'string' ? JSON.parse(row.result) : row.result)?.[0];
     if (!result?.file) throw new Error('ACE-Step ses dosyası vermedi.');
@@ -116,7 +116,7 @@ export async function aceGenerate(o, { signal, onProgress = () => {} } = {}) {
     const { bytes } = await getBytes(file.href, { timeoutMs: 120000 });
     return { bytes, lyrics: o.vocal ? o.lyrics : '' };
   }
-  throw new Error('ACE-Step 45 dakikada bitiremedi. Daha kısa bir süre dene.');
+  throw new Error('ACE-Step 30 dakikada bitiremedi, takılmış olabilir. Penceresini kapatıp yeniden aç ve daha kısa bir süre dene.');
 }
 
 export function lyriaPrompt(o) {
