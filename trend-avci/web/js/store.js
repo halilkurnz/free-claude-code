@@ -46,6 +46,14 @@ export const DEFAULTS = {
   notes: { list: [] },
   voice: { sample: '', consent: '', key: '', keyAt: 0, analysis: null, accepted: false },
   music: { name: '', data: '' },
+  // Müzik sekmesi (videodaki fon müziğinden ayrıdır).
+  songs: {
+    form: {
+      vocal: false, engine: 'local', vocalEngine: 'ace', style: 'lofi', seconds: 60, title: '', description: '', energy: 60, bpm: 0, key: null, scale: '',
+      parts: { melody: true, chords: true, bass: true, drums: true, arp: true }, topic: '', lyrics: '', language: 'tr', voice: '', askGemini: false, advanced: false,
+    },
+    list: [],
+  },
 };
 
 export const state = {};

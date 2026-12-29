@@ -16,5 +16,9 @@ Temel, kullanıcının kendi 1.2.0 programıdır: görünümünü ve davranış�
 - Açılışta parola istenmez (kullanıcının isteği); veri anahtarı DPAPI ile korunur (`auto.bin`). İsteyen Ayarlar’dan parola koyar.
 - Paket adı, `productName` ve kurulum klasörü değişirse eski kasa bulunamaz; değiştirme.
 
+- Müzik sekmesi (`views/music.js`) videolardan bağımsızdır: `music/compose.js` nota yazar, `music/synth.js` çalar, `music/listen.js` örneği dinler,
+  `music/engines.js` ACE-Step ve Lyria, `music/maker.js` üretim ve kayıt (video sırası `jobs.js` kullanılmaz). Kasa verisi `songs`; videodaki fon müziği `music` ayrıdır.
+  Model seçiminin gerekçesi: docs/MUZIK-MODELLERI.md.
+
 ## Komutlar
 README.md'ye bak.

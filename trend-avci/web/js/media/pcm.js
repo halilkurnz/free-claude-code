@@ -155,3 +155,16 @@ export function stretch(samples, rate, factor) {
   }
   return out.subarray(0, Math.round(samples.length / factor));
 }
+
+// İki kanallı (sol, sağ, sol, sağ…) 16 bit örnekleri WAV dosyasının parçalarına çevirir.
+export function wavStereo(interleaved, rate) {
+  const head = wavBytes(new Float32Array(0), rate);
+  const view = new DataView(head.buffer);
+  const size = interleaved.length * 2;
+  view.setUint32(4, 36 + size, true);
+  view.setUint16(22, 2, true);
+  view.setUint32(28, rate * 4, true);
+  view.setUint16(32, 4, true);
+  view.setUint32(40, size, true);
+  return [head, interleaved];
+}

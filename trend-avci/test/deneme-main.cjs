@@ -4,7 +4,8 @@ const path = require('node:path');
 const dns = require('node:dns');
 dns.promises.lookup = async () => [{ address: '8.8.8.8', family: 4 }];
 dns.lookup = (_h, o, cb) => (cb || o)(null, [{ address: '8.8.8.8', family: 4 }]);
-const { app } = require('electron');
+const { app, dialog } = require('electron');
+dialog.showMessageBox = async () => ({ response: 1 }); // onay pencereleri: Evet
 app.setPath('userData', process.env.TREND_DENEME);
 // Windows'un hesap korumasını (DPAPI) Linux'ta taklit eder; parolasız açılış böyle denenir.
 const v = require('../desktop/core/vault.js');
@@ -27,7 +28,7 @@ const t = require.resolve('../desktop/transport.js');
 require(t);
 require.cache[t].exports.transport = async (_net, url, o) => {
   const u = new URL(url);
-  console.log('ISTEK', u.host, u.pathname, String(o.body || '').slice(0, 600));
+  console.log('ISTEK', u.host, u.pathname, String(o.body || '').slice(0, 1500).replace(/\n/g, '\\n'));
   const json = (x) => ({ status: 200, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(x)) });
   if (u.host === 'api.elevenlabs.io') {
     if (u.pathname === '/v2/voices') return json({ voices: [{ voice_id: 'e1', name: 'Defne' }, { voice_id: 'e2', name: 'Kaan' }] });
@@ -44,6 +45,12 @@ require.cache[t].exports.transport = async (_net, url, o) => {
   }
   if (u.host === 'api.openverse.org' && u.pathname.includes('/audio')) return json({ results: [{ id: 'aaaaaaaa-1111-2222-3333-444444444444', title: 'Calm Morning', creator: 'Ada', license: 'by', license_version: '4.0', foreign_landing_url: 'https://www.jamendo.com/track/1', url: 'https://prod-1.storage.jamendo.com/a.mp3', duration: 95000, genres: ['ambient'], mature: false }] });
   if (u.host.endsWith('jamendo.com')) return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(12)) };
+  if (u.host === '127.0.0.1:8001') { // ACE-Step
+    if (u.pathname === '/health') return json({ data: { status: 'ok' }, code: 200, error: null });
+    if (u.pathname === '/release_task') return json({ data: { task_id: 'g1', status: 'queued' }, code: 200, error: null });
+    if (u.pathname === '/query_result') return json({ data: [{ task_id: 'g1', status: 1, result: JSON.stringify([{ file: '/v1/audio?path=%2Ftmp%2Fa.wav', status: 1 }]) }], code: 200, error: null });
+    if (u.pathname === '/v1/audio') return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(12)) };
+  }
   if (u.host === '127.0.0.1:8880') return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(3)) };
   if (u.host === 'api.groq.com') return json({ words: [{ word: 'Bu', start: 0.1, end: 0.4 }], text: '' });
   return { status: 404, headers: {}, body: Buffer.from('') };

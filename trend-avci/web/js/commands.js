@@ -11,6 +11,7 @@ export const HELP = [
   'konu ekle <konu> — otomatik moda konu ekler',
   'not <istek> — geliştirme listesine yazar',
   'notları dışa aktar — listeyi dosyaya kaydeder',
+  'müzik — sıfırdan müzik üretme ekranı',
   'ayarlar — ayarlar ekranı',
 ];
 
@@ -25,6 +26,7 @@ const RULES = [
   [/^not[:\s]+(.+)$/, 'note'],
   [/^notları (dışa aktar|kaydet)$/, 'export_notes'],
   [/^ayarlar$/, 'open', 0, 'settings'],
+  [/^müzik( yap| üret)?$/, 'open', 0, 'music'],
 ];
 
 export function parseCommand(text) {
@@ -42,7 +44,7 @@ export function parseCommand(text) {
 }
 
 export const ACTIONS = new Set(['search', 'video', 'trends', 'auto_start', 'auto_stop', 'add_topic', 'note', 'open']);
-const VIEWS = new Set(['discover', 'library', 'studio', 'auto', 'settings']);
+const VIEWS = new Set(['discover', 'library', 'studio', 'music', 'auto', 'settings']);
 
 export function cleanActions(list) {
   return (Array.isArray(list) ? list : [])
@@ -54,9 +56,9 @@ export function cleanActions(list) {
 
 export async function askAssistant(history) {
   const s = state.settings;
-  const system = `Sen "Trend Avcı" adlı uygulamanın içindeki Türkçe yardımcısın. Uygulama: YouTube, Google Trendler, Google Haberler, Vikipedi ve RSS'te arama; kaydetme; yapay zekâyla özgün senaryo ve sesli, altyazılı video üretimi; otomatik mod; ayarlarda API anahtarları.
+  const system = `Sen "Trend Avcı" adlı uygulamanın içindeki Türkçe yardımcısın. Uygulama: YouTube, Google Trendler, Google Haberler, Vikipedi ve RSS'te arama; kaydetme; yapay zekâyla özgün senaryo ve sesli, altyazılı video üretimi; ayrı Müzik ekranında sıfırdan enstrümantal müzik ve sözlü şarkı; otomatik mod; ayarlarda API anahtarları.
 Yalnızca şu JSON'u döndür: {"reply":"kısa Türkçe yanıt","actions":[{"type":"","value":"","label":""}]}
-İzinli eylem türleri: search, video (value=konu), trends, auto_start, auto_stop, add_topic (value=konu), open (value: discover|library|studio|auto|settings), note (value=geliştirme isteği).
+İzinli eylem türleri: search, video (value=konu), trends, auto_start, auto_stop, add_topic (value=konu), open (value: discover|library|studio|music|auto|settings), note (value=geliştirme isteği).
 Kullanıcı uygulamada olmayan bir özellik veya hata düzeltme isterse bunu yapamayacağını söyle ve "note" eylemi öner; bu liste daha sonra geliştiriciye verilir. Uydurma özellik söyleme. Gerekmiyorsa actions boş olsun.`;
   const prompt = history.slice(-10).map((m) => `${m.role === 'user' ? 'Kullanıcı' : 'Yardımcı'}: ${m.text}`).join('\n');
   const text = await generate({ ai: s.ai, system, prompt, maxTokens: 2000 });

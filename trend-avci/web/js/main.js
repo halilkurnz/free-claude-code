@@ -8,6 +8,8 @@ import { lockView } from './views/lock.js';
 import { discoverView } from './views/discover.js';
 import { libraryView } from './views/library.js';
 import { studioView, openStudio, resetStudio } from './views/studio.js';
+import { musicView, resetMusic } from './views/music.js';
+import { maker } from './music/maker.js';
 import { autoView } from './views/auto.js';
 import { settingsView } from './views/settings.js';
 import { icon } from './icons.js';
@@ -17,6 +19,7 @@ const VIEWS = [
   // İş akışı sırası: konuyu bul, videoyu yap, otomatiğe bağla, sonuçlara bak.
   ['discover', 'Keşfet', discoverView, 'Konu bul'],
   ['studio', 'Stüdyo', studioView, 'Video hazırla'],
+  ['music', 'Müzik', musicView, 'Sıfırdan müzik üret'],
   ['auto', 'Otomatik', autoView, 'Kendiliğinden üret'],
   ['library', 'Kayıtlar', libraryView, 'Videolar ve konular'],
   ['settings', 'Ayarlar', settingsView, 'Servisler ve klasör'],
@@ -63,6 +66,7 @@ const app = {
     engine.halt();
     jobs.current?.cancel();
     resetStudio();
+    resetMusic();
     resetCommands();
     app.pendingSearch = undefined;
     unload();
@@ -104,7 +108,7 @@ function watchIdle() {
   clearInterval(lockTimer);
   lockTimer = setInterval(() => {
     const minutes = state.settings?.security.autoLockMin;
-    if (!minutes || app.passwordless || jobs.busy || state.auto?.enabled) {
+    if (!minutes || app.passwordless || jobs.busy || maker.busy || state.auto?.enabled) {
       lastActivity = Date.now();
       return;
     }

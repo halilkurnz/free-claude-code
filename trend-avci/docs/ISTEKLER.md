@@ -75,3 +75,8 @@ benzeri her türlü yardımcı yazıyı ekle"
 16. "Bu programa dışarıdan ajanlar ekleyebileyim ya da kendin ücretsiz ajanları otomatik olarak ekle. Video, ses artık nereye kullanılabiliyor ise."
 17. "Programın tasarımını daha sade değil de biraz daha modern şekilde tasarla. Kullanımı kolay, kafa karışıklığını giderecek şekilde ayarla."
 18. "Bu gibi örnekler var mı internette? Böyle yapmaya çalışanlar."
+
+## 29 Aralık 2026 (sesli görüşme; yazıya dökerken yanlış duyulmuş sözcük olabilir)
+19. "Programa ayrıyetten sıfırdan müzik üretmek istiyorum." "Bunu farklı bir menü veya sekme olarak yarat." "Videolardan ayrı bir şekilde çalışacak."
+20. (sözlü mü, enstrümantal mi sorusuna) "Her ikisi için ayrı seçenek belirleyelim. İnternette ücretsiz yapabileceğim yapay zekalarla bağlantı kursun. Ya da depoda mevcut ise GitHub'da var ise bunlarla bağlantı kursun. Hangi GitHub'da bulabilirsen onu söyle." "İndireyim. Ve depomuzda dursun."
+21. "Örnek video, müzik linki gibi şeyler ekleyerek de buradan ses üretebileyim."

@@ -32,7 +32,7 @@ const GROUPS = [
     ['pixabay', 'Pixabay', 'https://pixabay.com/api/docs/', 'Fotoğraf, çizim ve video klip.', 'Ücretsiz'],
     ['pollinations', 'Pollinations', 'https://enter.pollinations.ai/', 'Yapay zekâ resmi. Üyelik ücretsiz; kullanım küçük bir hakla sınırlı.', 'Ücretsiz hak'],
   ]],
-  ['Müzik', 'Programın kendi müzikleri, Openverse ve Wikimedia Commons arşivi', []],
+  ['Müzik', 'Videoda: programın kendi müzikleri, Openverse ve Wikimedia Commons arşivi. Müzik sekmesinde: programın bestecisi ve ACE-Step. Google Lyria (ücretli) Gemini anahtarını kullanır', []],
   ['Altyazı', 'Duraklamalara göre zamanlama. Groq anahtarı varsa sözcük sözcük zamanlama', []],
   ['Arama', 'Google Haberler, Google Trends, Vikipedi ve diğer açık kaynaklar', [
     ['youtube', 'YouTube Data API', 'https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube’da arama ve gündem için gerekli.', 'Ücretsiz'],

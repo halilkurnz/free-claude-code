@@ -11,7 +11,7 @@ const MAGIC = Buffer.from('TAD1');
 const AAD = Buffer.from('trend-avci/data/v1');
 const MIN_PASSWORD = 8;
 const MAX_VALUE = 8 * 1024 * 1024;
-const DATA_KEYS = new Set(['settings', 'library', 'auto', 'usage', 'notes', 'voice', 'music']);
+const DATA_KEYS = new Set(['settings', 'library', 'auto', 'usage', 'notes', 'voice', 'music', 'songs']);
 const SECRET_NAMES = new Set(['youtube', 'speech', 'gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'pexels', 'pixabay', 'elevenlabs', 'googletts', 'cartesia', 'azure', 'pollinations', 'custom']);
 // Kullanıcının eklediği ajanların anahtarları; her biri kendi adresine bağlıdır.
 const AGENT_SECRET = /^agent-[a-z0-9]{4,12}$/;

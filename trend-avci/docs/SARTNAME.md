@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.4.0)
+# Trend Avcı: ürün şartnamesi (1.5.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 
@@ -15,7 +15,7 @@ Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme öl
 - Node.js 22.12+, kurulum dosyası için NSIS.
 
 ## 3. Ekranlar
-Keşfet · Kayıtlar · Stüdyo · Otomatik · Ayarlar · Komut · Kilitle
+Keşfet · Stüdyo · Müzik · Otomatik · Kayıtlar · Ayarlar · Komut · Kilitle
 
 ### Keşfet
 - Elle arama ve "Trendleri getir"; ülke, dil, süre, tarih ve sıralama filtreleri.
@@ -73,6 +73,14 @@ bitince bekler, yenilenince kuyruktan sürdürür; günlük (log). Uygulama aç�
 - Kayıtlar: ayrıntı, oynat, klasör, sil (geri dönüşüm kutusu), senaryoyu yeniden aç, benzer öneriler.
 - Ayarlar: Genel (kayıt klasörü, parola), Servisler, Ajanlar, Kaynaklar, Marka.
 - Her üretim tek klasör: video, altyazılar, metin.
+
+### Müzik (1.5.0)
+- Videolardan bağımsız çalışır: kendi sekmesi, ilerlemesi, kayıt listesi ve klasörü vardır; video üretilirken de çalışır.
+- **Enstrümantal müzik** ve **Sözlü şarkı** ayrı seçeneklerdir.
+- Besteleyen: programın bestecisi (ücretsiz, internetsiz, 12 tarz, 15 sn–10 dk, yalnız enstrümantal), ACE-Step 1.5 (ücretsiz, kullanıcının
+  bilgisayarında ya da sitesinde), Google Lyria 3.5 (ücretli, isteğe bağlı).
+- Örneğe benzet: ses/video dosyası, YouTube bağlantısı (Gemini anahtarıyla) ya da doğrudan ses dosyası bağlantısı. Yalnız tarz, tempo, ton ve hava alınır.
+- Kayıt: WAV ve bilgi metni, her müzik ayrı klasörde.
 
 ## 4. Güvenlik (zorunlu)
 "Güvenlik açıklarını tara. Başka bir kişi tarafından ulaşılabilir olmasın. Saldırılara karşı güvenli bir
