@@ -1,5 +1,5 @@
 // Uygulamanın girişi: kilit, gezinme ve alttaki iş çubuğu.
-import { h, clear, toast } from './dom.js';
+import { h, clear, toast, dropVideos } from './dom.js';
 import { call, onNativeEvent } from './native.js';
 import { state, loadAll, unload } from './store.js';
 import { jobs } from './jobs.js';
@@ -8,6 +8,7 @@ import { lockView } from './views/lock.js';
 import { discoverView } from './views/discover.js';
 import { libraryView } from './views/library.js';
 import { studioView, openStudio, resetStudio } from './views/studio.js';
+import { workshopView, resetWorkshop } from './views/workshop.js';
 import { autoView } from './views/auto.js';
 import { settingsView } from './views/settings.js';
 import { icon } from './icons.js';
@@ -17,6 +18,7 @@ const VIEWS = [
   // İş akışı sırası: konuyu bul, videoyu yap, otomatiğe bağla, sonuçlara bak.
   ['discover', 'Keşfet', discoverView, 'Konu bul'],
   ['studio', 'Stüdyo', studioView, 'Video hazırla'],
+  ['workshop', 'Atölye', workshopView, 'Uzun videodan kısa'],
   ['auto', 'Otomatik', autoView, 'Kendiliğinden üret'],
   ['library', 'Kayıtlar', libraryView, 'Videolar ve konular'],
   ['settings', 'Ayarlar', settingsView, 'Servisler ve klasör'],
@@ -40,6 +42,7 @@ const app = {
     if (locked) return;
     const view = VIEWS.find((v) => v[0] === name) || VIEWS[0];
     app.current = view[0];
+    dropVideos(main);
     clear(main).append(view[2](app));
     main.scrollTop = 0;
     for (const b of nav.querySelectorAll('button[data-view]')) {
@@ -62,7 +65,9 @@ const app = {
     clearInterval(lockTimer);
     engine.halt();
     jobs.current?.cancel();
+    dropVideos(root);
     resetStudio();
+    resetWorkshop();
     resetCommands();
     app.pendingSearch = undefined;
     unload();

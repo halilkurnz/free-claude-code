@@ -310,7 +310,7 @@ export function recordProduced({ title, result, sourceUrl, script = null, from =
     id: `v${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`,
     from,
     folder: result.folder?.path || '',
-    files: [result.video, result.text, result.srt, ...(result.extraSubtitles || [])].map((f) => f.name),
+    files: [result.video, result.text, result.srt, ...(result.extraSubtitles || [])].filter(Boolean).map((f) => f.name),
     tags: (script?.tags || []).slice(0, 15),
     language: v.language,
     // Senaryo saklanır: video sonradan yeniden düzenlenebilir.

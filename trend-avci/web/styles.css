@@ -540,3 +540,10 @@ button.more { align-self: center; }
 .item-row.list { flex-direction: row; }
 .toolbar-main.search-line { min-width: 330px; }
 .step.done .step-no { color: var(--bg); }
+
+/* Atölye */
+.moment .snippet { margin: 4px 0 0; }
+.moment .thumb { min-height: 74px; }
+.panel button.choice { cursor: pointer; }
+.item-row.moment .actions { max-width: 430px; }
+.moment-player { max-height: 340px; }

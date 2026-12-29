@@ -1,7 +1,7 @@
 {
   "name": "trend-avci",
   "productName": "Trend Avci",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Trend arama ve ozgun video uretimi",
   "main": "desktop/main.js",
   "author": "Trend Avci",
@@ -15,6 +15,7 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.mjs\"",
     "test:arayuz": "node test/arayuz.mjs",
+    "test:atolye": "node test/atolye-arayuz.mjs",
     "derle": "node build/derle.mjs"
   },
   "devDependencies": {

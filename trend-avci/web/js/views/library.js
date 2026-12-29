@@ -12,7 +12,7 @@ import { searchTools, rememberSearch } from './searchbox.js';
 import { openStudio } from './studio.js';
 
 const memory = { tab: 'videos', needle: '', sort: 'new', source: '', from: '', open: '', shown: 30 };
-const FROM = { studio: 'Stüdyo', auto: 'Otomatik', quick: 'Hızlı üretim' };
+const FROM = { studio: 'Stüdyo', auto: 'Otomatik', quick: 'Hızlı üretim', workshop: 'Atölye' };
 const PAGE = 30;
 const lower = (s) => String(s || '').toLocaleLowerCase('tr');
 

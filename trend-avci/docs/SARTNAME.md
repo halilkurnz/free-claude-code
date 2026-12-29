@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.4.0)
+# Trend Avcı: ürün şartnamesi (1.5.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 
@@ -15,7 +15,7 @@ Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme öl
 - Node.js 22.12+, kurulum dosyası için NSIS.
 
 ## 3. Ekranlar
-Keşfet · Kayıtlar · Stüdyo · Otomatik · Ayarlar · Komut · Kilitle
+Keşfet · Kayıtlar · Stüdyo · Atölye · Otomatik · Ayarlar · Komut · Kilitle
 
 ### Keşfet
 - Elle arama ve "Trendleri getir"; ülke, dil, süre, tarih ve sıralama filtreleri.
@@ -74,6 +74,12 @@ bitince bekler, yenilenince kuyruktan sürdürür; günlük (log). Uygulama aç�
 - Ayarlar: Genel (kayıt klasörü, parola), Servisler, Ajanlar, Kaynaklar, Marka.
 - Her üretim tek klasör: video, altyazılar, metin.
 
+### Atölye (1.5.0)
+- Uzun video dosyası (MP4, MKV, MOV, WebM) diskten parça parça okunur, internete yüklenmez. Kullanma hakkı kutusu zorunludur.
+- Tür (maç, film, belgesel), an sayısı ve süresi; ses yükselmesi, görüntü değişimi ve konuşma yoğunluğuna göre seçim.
+- İsteğe bağlı: aday anların sesi Groq'ta yazıya çevrilir, seçili yapay zekâ en iyilerini seçer ve başlık yazar; altyazı da bundan çıkar.
+- İzleme, başı/sonu saniye saniye düzeltme, elle an ekleme; tek video ya da her an ayrı video; özgün ses, isteğe bağlı müzik.
+
 ## 4. Güvenlik (zorunlu)
 "Güvenlik açıklarını tara. Başka bir kişi tarafından ulaşılabilir olmasın. Saldırılara karşı güvenli bir
 programlar olsun."
@@ -91,4 +97,4 @@ Fiyat ve ücretsiz sınırlar resmî sayfadan doğrulanır. Denenmeyen şeye "de
 
 ## 6. Henüz yapılmamış (yol haritası)
 `YOL-HARITASI.md`'ye bak (sıfırdan paketinde: yenilenmiş ekranlar ve maliyet hesabı; ardından Video
-Atölyesi: uzun video yükleme, önemli anlar, dublaj, animasyon/puzzle/sunucu görselleri).
+Atölyesi'nin kalanı: dublaj, animasyon/puzzle/sunucu görselleri).
