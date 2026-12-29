@@ -80,3 +80,7 @@ benzeri her türlü yardımcı yazıyı ekle"
 19. "Programa ayrıyetten sıfırdan müzik üretmek istiyorum." "Bunu farklı bir menü veya sekme olarak yarat." "Videolardan ayrı bir şekilde çalışacak."
 20. (sözlü mü, enstrümantal mi sorusuna) "Her ikisi için ayrı seçenek belirleyelim. İnternette ücretsiz yapabileceğim yapay zekalarla bağlantı kursun. Ya da depoda mevcut ise GitHub'da var ise bunlarla bağlantı kursun. Hangi GitHub'da bulabilirsen onu söyle." "İndireyim. Ve depomuzda dursun."
 21. "Örnek video, müzik linki gibi şeyler ekleyerek de buradan ses üretebileyim."
+
+## 30 Aralık 2026 (sesli görüşme)
+22. "Acı step [ACE-Step] dosyasını programın içerisine gömülü halde yap. Müzik üretmek istediğinde otomatik olarak kendi açılsın."
+23. "Step'in bütün dosyaları kurulum dosyasının içinde olacak değil mi? Her şey tek bir dosya içerisinde olsun. Bu dosyayı yüklediğimde bütün her şeye erişebileyim."

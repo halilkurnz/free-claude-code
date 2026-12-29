@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.7.1)
+# Trend Avcı: ürün şartnamesi (1.8.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 

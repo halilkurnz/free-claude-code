@@ -17,12 +17,12 @@ const LENGTHS = [15, 30, 60, 90, 120, 180, 240, 300, 480, 600];
 const MAX_SAMPLE = 200 * 1024 * 1024;
 const AUDIO_LINK = /\.(mp3|wav|ogg|oga|m4a|flac|opus)$/i;
 // Örneğin sesi yalnız bellekte durur, kasaya yazılmaz.
-const memory = { tab: '', ace: null, sample: null, reading: '', writing: false, url: '', shown: 30, unsubscribe: null };
+const memory = { tab: '', ace: null, install: null, sample: null, reading: '', writing: false, url: '', shown: 30, unsubscribe: null };
 
 export function resetMusic() {
   maker.halt();
   memory.unsubscribe?.();
-  Object.assign(memory, { tab: '', ace: null, sample: null, reading: '', writing: false, url: '', shown: 30, unsubscribe: null });
+  Object.assign(memory, { tab: '', ace: null, install: null, sample: null, reading: '', writing: false, url: '', shown: 30, unsubscribe: null });
 }
 
 const run = (task) => Promise.resolve().then(task).catch((e) => { if (e.name !== 'AbortError') toast(e.message, 'error', 12000); });
@@ -50,8 +50,13 @@ export function musicView(app) {
     if (o.engine === 'local') o.seed = seed ?? newSeed();
     if (o.engine === 'ace') {
       if (o.vocal && !o.lyrics) throw new Error('Önce şarkının sözlerini yaz ya da “Sözleri yapay zekâ yazsın” düğmesine bas.');
-      memory.ace = await aceReady();
-      if (!memory.ace.ready) { paint(); throw new Error('ACE-Step henüz bağlı değil. Yukarıdaki adımları tamamla.'); }
+      memory.install = await call('ace.status');
+      if (memory.install.installed && memory.install.models) paint();
+      else {
+        memory.ace = await aceReady();
+        paint();
+        if (!memory.ace.ready) throw new Error('ACE-Step bilgisayarında bulunamadı. Yukarıdaki adımları tamamla.');
+      }
       if (memory.sample?.clip) o.reference = memory.sample.clip;
     }
     if (o.engine === 'lyria' && !keys.gemini) throw new Error('Google Lyria için Ayarlar → Servisler bölümünde Gemini anahtarı gerekli.');
@@ -64,30 +69,62 @@ export function musicView(app) {
     h('b', {}, name), h('span', {}, h('span', { class: `tag ${price === 'Ücretli' ? 'paid' : 'good'}` }, price)), h('span', {}, text));
   const ENGINES = [
     ['local', 'Programın bestecisi', 'Ücretsiz', 'Kurulum, anahtar ve internet istemez. Yalnız enstrümantal; saniyeler içinde hazır.'],
-    ['ace', 'ACE-Step 1.5 (bilgisayarımda)', 'Ücretsiz', 'Açık kaynak yapay zekâ. Türkçe sözlü şarkı da yapar. Bir kez indirip kurman gerekir.'],
+    ['ace', 'ACE-Step 1.5 (bilgisayarımda)', 'Ücretsiz', 'Açık kaynak yapay zekâ. Türkçe sözlü şarkı da yapar. Müzik üretirken kendisi açılır.'],
     ['site', 'ACE-Step 1.5 (internet sitesinde)', 'Ücretsiz', 'Kurulum istemez. Tarifini ve sözlerini kopyalar, üreticinin sitesini açar.'],
     ['lyria', 'Google Lyria 3.5', 'Ücretli', `Sözlü ve enstrümantal. Şarkı başına yaklaşık ${String(LYRIA_PRICE).replace('.', ',')} ABD doları; ücretsiz hakkı yok.`],
   ];
 
+  // İndirme ana süreçte yürür; ekran yalnız durumunu izler.
+  async function followInstall() {
+    if (memory.following) return;
+    memory.following = true;
+    try {
+      while (state.songs && memory.install?.install.phase) {
+        await new Promise((r) => { setTimeout(r, 1000); });
+        if (!state.songs) return;
+        memory.install = await call('ace.status');
+        const box = document.querySelector('.ace-install');
+        if (box) fill(box, installLine());
+      }
+    } finally {
+      memory.following = false;
+    }
+    if (memory.install?.installed && memory.install.models) toast('ACE-Step kuruldu.');
+    else if (memory.install?.install.error) toast(memory.install.install.error, 'error', 12000);
+    memory.repaint?.();
+  }
+  function installLine() {
+    const i = memory.install.install;
+    const gb = (x) => (x / 1e9).toFixed(1).replace('.', ',');
+    return [h('span', { class: 'spinner' }), h('span', { class: 'row-main' }, { download: `ACE-Step iniyor: ${gb(i.done)} / ${gb(i.total)} GB`, verify: 'Paket doğrulanıyor', extract: 'Paket açılıyor, birkaç dakika sürebilir', models: `Modeller iniyor: ${gb(i.done)} / ${gb(i.total)} GB` }[i.phase] || 'Bitiyor'),
+      i.phase === 'download' || i.phase === 'models' ? h('progress', { max: i.total, value: i.done }) : null,
+      h('button', { type: 'button', class: 'ghost small', onClick: () => run(() => call('ace.installCancel')) }, 'Durdur')];
+  }
+  const installAce = () => run(async () => { memory.install = await call('ace.install'); paint(); await followInstall(); });
+  const chooseAce = () => run(async () => { memory.install = await call('ace.choose'); paint(); if (memory.install.installed) toast('ACE-Step bulundu.'); });
   function acePanel() {
-    const s = memory.ace;
-    if (s?.ready) return h('p', { class: 'ok' }, 'ACE-Step bağlı ve hazır ✓');
+    if (memory.install?.installed && memory.install.models) {
+      return h('div', { class: 'notice music-setup' },
+        h('p', { class: 'ok' }, 'ACE-Step programa bağlı ✓'),
+        h('p', { class: 'hint' }, '“Müziği üret”e basınca arka planda kendisi açılır (ilk şarkıda 1-2 dakika bekletir). Son müzikten 5 dakika sonra kendisi kapanır.'),
+        h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'ghost small', disabled: maker.busy, onClick: chooseAce }, 'Başka klasör seç')));
+    }
+    if (memory.ace?.ready) return h('p', { class: 'ok' }, 'ACE-Step bağlı ve hazır ✓');
+    if (memory.install?.install.phase) return h('div', { class: 'notice music-setup' }, h('div', { class: 'row ace-install' }, installLine()));
     return h('div', { class: 'notice music-setup' },
-      h('b', {}, 'ACE-Step’i bir kez kur'),
-      h('ol', {},
-        h('li', {}, 'Resmî Windows paketini indir ve bir klasöre çıkar. Paket ve modeller yaklaşık 20 GB boş yer ister. (.7z dosyasını açmak için 7-Zip gerekebilir.)'),
-        h('li', {}, '“ACE-Step-baslat.bat” dosyan varsa onu, yoksa paketteki “start_api_server.bat” dosyasını aç. İlk açılışta modeller iner, uzun sürebilir; sonraki açılışlar 1-2 dakika. Pencere açık kalmalı.'),
-        h('li', {}, 'Buraya dönüp “Bağlan”a bas.')),
+      h('b', {}, memory.install?.installed ? 'ACE-Step’in modelleri eksik' : 'ACE-Step bu bilgisayarda yok'),
+      h('p', {}, 'Düğmeye bas, gerisini program yapar: indirir, kurar, müzik üretirken açar. '.concat(memory.install?.installed ? 'Yaklaşık 10 GB iner.' : 'Bir kez yaklaşık 12,5 GB iner; 22 GB boş yer gerekir.')),
       h('p', { class: 'hint' }, 'En az 4 GB bellekli NVIDIA ekran kartı önerilir. Ekran kartın uygun değilse “internet sitesinde” seçeneğini kullan. Adı benzeyen başka sitelerden indirme.'),
       h('div', { class: 'row wrap' },
-        h('button', { type: 'button', class: 'primary small', onClick: () => openLink(LINKS.windows) }, 'Windows paketini indir'),
+        h('button', { type: 'button', class: 'primary small', onClick: installAce }, 'İndir ve kur'),
+        h('button', { type: 'button', class: 'small', onClick: chooseAce }, 'Bende var, klasörünü göster'),
         h('button', { type: 'button', class: 'small', onClick: () => openLink(LINKS.code) }, 'GitHub sayfası'),
         h('button', { type: 'button', class: 'small', onClick: () => openLink(LINKS.guide) }, 'Kurulum rehberi (İngilizce)'),
-        h('button', { type: 'button', class: 'small', onClick: () => run(async () => {
+        h('button', { type: 'button', class: 'ghost small', onClick: () => run(async () => {
           memory.ace = await aceConnect();
           paint();
-          if (memory.ace.approved && !memory.ace.ready) throw new Error('ACE-Step’e ulaşılamadı. ACE-Step penceresi açık mı? Açtıktan sonra 1-2 dakika bekle; ilk açılışta modellerin inmesi daha uzun sürer.');
-        }) }, 'Bağlan')));
+          if (memory.ace.approved && !memory.ace.ready) throw new Error('Açık bir ACE-Step bulunamadı.');
+        }) }, 'Kendim açtım, bağlan')));
   }
 
   // --- Örnek müzik ---
@@ -315,9 +352,10 @@ export function musicView(app) {
     for (const b of body.querySelectorAll('button.primary.large')) b.disabled = maker.busy && engine() !== 'site';
     if (memory.tab === 'list' && !maker.busy) paint();
   });
+  memory.repaint = paint;
   paint();
   call('secret.list').then((x) => { keys = x; paint(); }).catch(() => {});
-  if (!android) aceReady().then((x) => { memory.ace = x; if (engine() === 'ace') paint(); }).catch(() => {});
+  if (!android) Promise.all([call('ace.status'), aceReady()]).then(([install, ace]) => { Object.assign(memory, { install, ace }); if (engine() === 'ace') paint(); if (install.install.phase) run(followInstall); }).catch(() => {});
 
   return h('div', { class: 'view' },
     h('header', { class: 'view-head' }, h('div', {}, h('h1', {}, 'Müzik'), h('p', { class: 'hint' }, 'Sıfırdan müzik üret. Videolardan bağımsız çalışır.')), icon('music', 30)),

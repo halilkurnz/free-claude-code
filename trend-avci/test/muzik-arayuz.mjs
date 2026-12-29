@@ -1,7 +1,7 @@
 // Müzik sekmesini gerçek programda dener (ACE-Step yerine örnek yanıt). Çalıştırma koşulları arayuz.mjs ile aynıdır.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -105,12 +105,23 @@ try {
   assert.equal(await dugme(/Programın bestecisi/, false).count(), 0, 'besteci sözlü şarkı yapamaz');
   await cek('sozlu-kurulum');
   assert.equal(istekler('/health').length, 0, 'onay olmadan bağlanmamalı');
-  await dugme('Bağlan').click();
-  await s.getByText('ACE-Step bağlı ve hazır ✓').waitFor();
   await dugme('Müziği üret').click();
   await s.getByText('Önce şarkının sözlerini yaz', { exact: false }).waitFor();
   await s.locator('textarea[placeholder^="[Verse]"]').fill('[Verse]\nMerhaba dünya');
   await dugme('Müziği üret').click();
+  await s.getByText('ACE-Step bilgisayarında bulunamadı', { exact: false }).waitFor();
+  // Sahte ACE-Step: açılınca işaret dosyası bırakır, kapanınca siler.
+  const paket = path.join(klasor, 'indirilenler', 'ACE-Step', 'ACE-Step-1.5');
+  const isaret = path.join(klasor, 'ace-acik');
+  for (const d of ['python_embeded', 'acestep']) await mkdir(path.join(paket, d), { recursive: true });
+  for (const m of ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B', 'Qwen3-Embedding-0.6B', 'vae']) {
+    await mkdir(path.join(paket, 'checkpoints', m), { recursive: true });
+    await writeFile(path.join(paket, 'checkpoints', m, 'model.safetensors'), '');
+  }
+  await writeFile(path.join(paket, 'acestep', 'api_server.py'), '');
+  await writeFile(path.join(paket, 'python_embeded', 'python.exe'), `#!/bin/sh\ntrap 'rm -f "${isaret}"; exit 0' TERM\ntest -f "$1" && test "$HF_HUB_OFFLINE" = 1 && test "$TREND_ACE_ROOT" = "$PWD" || exit 3\nsleep 2\ntouch "${isaret}"\nwhile :; do sleep 0.2; done\n`, { mode: 0o755 });
+  await dugme('Müziği üret').click();
+  await s.getByText('ACE-Step açılıyor', { exact: false }).waitFor();
   await s.getByText('Müziğin hazır ve kaydedildi.').waitFor({ timeout: 30000 });
   const istek = istekler('/release_task').at(-1);
   assert.match(istek.replace(/[\r\n]|\\n/g, ' '), /name="vocal_language" +tr /);
@@ -119,6 +130,8 @@ try {
   klasorler = await readdir(kok);
   assert.equal(klasorler.length, 2, 'yapay zekâ müziği kendiliğinden kaydedilmeli');
   await cek('sozlu-hazir');
+  await s.getByText('ACE-Step programa bağlı ✓').waitFor();
+  await stat(isaret);
 
   await s.getByRole('tab', { name: /Müziklerim/ }).click();
   assert.equal(await s.locator('.record').count(), 2);
@@ -142,4 +155,6 @@ try {
 } finally {
   await tarayici.close().catch(() => {});
   surec.kill();
+  await new Promise((r) => { setTimeout(r, 1500); });
+  if (!process.exitCode && (await readdir(klasor)).includes('ace-acik')) { console.error('Program kapandı ama ACE-Step açık kaldı.'); process.exitCode = 1; }
 }

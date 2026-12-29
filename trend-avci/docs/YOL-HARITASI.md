@@ -8,12 +8,14 @@
 - [x] **1.6.0 Müzik sekmesi:** enstrümantal ve sözlü, programın bestecisi, ACE-Step 1.5, Lyria 3.5, örneğe benzetme.
 - [x] **1.7.0 Atölye, 2. adım:** seçilen anları başka dile dublajlama ve çeviri altyazı.
 - [x] **1.7.1:** Müzik sekmesi gerçek ACE-Step kurulumuna uyduruldu.
+- [x] **1.8.0:** ACE-Step programın içinden kurulur, açılır ve kapanır.
 - [ ] **Atölye, sonraki adımlar:** videonun tamamını dublajlama; konuşmacıya göre ayrı ses; örnek videodan animasyon/puzzle/sunucu tarzında benzer video;
   internet adresinden video (indirme yok kuralı nedeniyle nasıl olacağı kullanıcıyla konuşulacak).
 - [ ] **Sırada:** ISTEKLER.md maddelerini 1.2.0 ile karşılaştırıp eksikleri çıkarmak; senaryo için maliyet hesabı.
 - [ ] **Android APK:** yalnız kullanıcı "yap" deyince.
 
-## Henüz denenmeyenler (1.7.1)
+## Henüz denenmeyenler (1.8.0)
+- “İndir ve kur”: gerçek adresten baştan sona indirme (taklit paketle denendi).
 - Dublaj: gerçek konuşma, gerçek çeviri ve gerçek seslerle (örnek yanıtlarla denendi; yerleşim, kısılma ve altyazı ölçüldü).
 - Programın gerçek ACE-Step'e bağlanması (aynı istekler gerçek kurulumda ayrıca denendi, sesler kulakla denetlenmedi), gerçek Lyria isteği, Gemini’nin gerçek bir müziği ya da YouTube bağlantısını dinlemesi.
 - Atölye: gerçek film ya da maç kaydı, Windows'ta büyük dosya, AC3/DTS sesli film (ses okunamazsa görüntüye göre seçer), gerçek Groq ve

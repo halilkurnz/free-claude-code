@@ -19,6 +19,7 @@ Temel, kullanıcının kendi 1.2.0 programıdır: görünümünü ve davranış�
 
 - Müzik sekmesi (`views/music.js`) videolardan bağımsızdır: `music/compose.js` nota yazar, `music/synth.js` çalar, `music/listen.js` örneği dinler,
   `music/engines.js` ACE-Step ve Lyria, `music/maker.js` üretim ve kayıt (video sırası `jobs.js` kullanılmaz). Kasa verisi `songs`; videodaki fon müziği `music` ayrıdır.
+  ACE-Step'i `desktop/core/ace.js` açıp kapatır, `core/ace-install.js` kurar; arayüz klasör yolu ya da adres gönderemez.
   Model seçiminin gerekçesi: docs/MUZIK-MODELLERI.md.
 
 ## Komutlar

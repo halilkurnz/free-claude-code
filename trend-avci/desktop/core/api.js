@@ -2,6 +2,7 @@
 // Arayüzün çağırabileceği işlemlerin tam listesi. Listede olmayan hiçbir şey çalışmaz.
 const { approvableOrigin, parseUrl } = require('./netguard');
 const { AGENT_SECRET } = require('./vault');
+const ACE = require('./ace');
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const str = (v, max = 2000) => {
@@ -9,7 +10,7 @@ const str = (v, max = 2000) => {
   return v;
 };
 
-function createApi({ vault, netguard, tts, files, ui, info }) {
+function createApi({ vault, netguard, tts, files, ace, aceInstaller, ui, info }) {
   // Kasa açılınca kullanıcının seçtiği kayıt klasörü geçerli olur.
   const opened = (status) => {
     if (status.unlocked) {
@@ -82,6 +83,41 @@ function createApi({ vault, netguard, tts, files, ui, info }) {
     },
     'net.approved': () => ({ hosts: vault.hosts() }),
     'net.forget': (p) => { vault.removeHost(str(p.origin, 500)); return { hosts: vault.hosts() }; },
+    'ace.status': () => ({ ...ace.status(), install: aceInstaller.status() }),
+    'ace.install': async () => {
+      if (!aceInstaller.status().phase) {
+        const { dir } = ace.status();
+        const ok = await ui.confirm('ACE-Step indirilip kurulsun mu?', `${dir ? 'Eksik modeller' : 'Program files.acemusic.ai adresinden (2,4 GB), modeller'} huggingface.co adresinden iner (yaklaşık 10 GB). Klasör: ${dir || aceInstaller.dir}`);
+        if (ok) aceInstaller.start((ready) => ace.remember(ready), dir);
+      }
+      return { ...ace.status(), install: aceInstaller.status() };
+    },
+    'ace.installCancel': () => { aceInstaller.cancel(); return { ok: true }; },
+    'ace.choose': async () => {
+      const dir = await ui.chooseEngine();
+      if (dir) { ace.stop(); ace.remember(dir); }
+      return { ...ace.status(), install: aceInstaller.status() };
+    },
+    // Kullanıcı müzik isteyince çalışır. Bulunan klasör ilk seferde bir kez sorulur.
+    'ace.start': async () => {
+      const s = ace.status();
+      if (!s.installed) throw fail('NO_ENGINE', 'ACE-Step bilgisayarında bulunamadı. Müzik sekmesinden klasörünü göster.');
+      if (!s.trusted) {
+        const ok = await ui.confirm('ACE-Step, Trend Avcı müzik üretirken kendiliğinden açılsın mı?', `Bulunan klasör: ${s.dir}\nBir kez sorulur. Müzikten sonra kendiliğinden kapanır.`);
+        if (!ok) return { approved: false };
+        ace.remember(s.dir);
+      }
+      if (!vault.hosts().includes(ACE.URL_BASE)) vault.addHost(ACE.URL_BASE);
+      if (!ace.status().running) {
+        // Kullanıcı ACE-Step'i kendisi açtıysa ikincisi açılmaz.
+        const own = await netguard.fetch({ url: `${ACE.URL_BASE}/health`, timeoutMs: 3000 }).then((r) => r.status === 200, () => false);
+        if (own) return { approved: true };
+      }
+      ace.start();
+      return { approved: true };
+    },
+    'ace.idle': () => { ace.idle(); return { ok: true }; },
+    'ace.stop': () => { ace.stop(); return { ok: true }; },
     'tts.voices': async () => ({ voices: await tts.voices() }),
     'tts.synthesize': async (p) => {
       const wav = await tts.synthesize({ text: str(p.text, 6000), voice: str(p.voice || '', 300), rate: p.rate, pitch: p.pitch });

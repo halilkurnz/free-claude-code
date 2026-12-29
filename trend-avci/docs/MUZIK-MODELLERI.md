@@ -29,7 +29,8 @@ ACE Music'in yeni bulut API'si kullandıkça ödemeli göründüğü için eklen
 ## Gerçek kurulum denemesi (30 Aralık 2026, GTX 1070 8 GB, 8 GB RAM)
 Paket 2,4 GB (açılınca 7,6 GB), modeller ayrıca 10,09 GB. Programın gönderdiği istek türleri doğrudan sunucuya gönderildi:
 60 sn sözlü 28 sn'de, 120 sn enstrümantal 49 sn'de, örnek sesli 30 sn 20 sn'de, 180 sn sözlü 73 sn'de üretildi.
-- Paketin `start_api_server.bat` dosyası bu bilgisayarda bellek yetmediği için çöktü. `araclar/ace-step/` içindeki iki dosya az bellekle açar;
-  `ACE-Step-1.5` klasörünün yanına konur ve modellerin önceden inmiş olması gerekir. Yalnız bu bilgisayarda denendi.
+- Paketin `start_api_server.bat` dosyası bu bilgisayarda bellek yetmediği için çöktü. `desktop/ace-step/baslat.py` az bellekle açar.
+- Paket kurulum dosyasına konamaz: toplam 18 GB, Windows 4 GB'tan büyük EXE çalıştırmaz. `core/ace-install.js` paketi sabit adres ve SHA-256 ile
+  indirir, modelleri paketin `model_downloader.py` dosyasıyla alır. `core/ace.js` sunucuyu gizli açar; son müzikten 5 dakika sonra ve çıkışta kapatır.
 - WAV çıktısı 32 bit, saniyede 384 KB: program 90 saniyeden uzunda MP3 ister, yoksa 40 MB yanıt sınırı aşılır.
 - Bellek hatasından sonra gelen istek takılabiliyor; ACE-Step kapatılıp yeniden açılmalı.

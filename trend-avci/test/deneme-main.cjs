@@ -11,6 +11,9 @@ app.setPath('userData', process.env.TREND_DENEME);
 const v = require('../desktop/core/vault.js');
 const Asil = v.Vault;
 v.Vault = class extends Asil { constructor(dir) { super(dir, { protect: (b) => Buffer.from(b).reverse(), unprotect: (b) => Buffer.from(b).reverse() }); } };
+app.setPath('downloads', path.join(process.env.TREND_DENEME, 'indirilenler'));
+app.setPath('documents', process.env.TREND_DENEME);
+app.setPath('desktop', process.env.TREND_DENEME);
 app.setPath('videos', path.join(process.env.TREND_DENEME, 'videolar'));
 
 const ses = (saniye) => {
@@ -59,6 +62,8 @@ require.cache[t].exports.transport = async (_net, url, o) => {
   if (u.host === 'api.openverse.org' && u.pathname.includes('/audio')) return json({ results: [{ id: 'aaaaaaaa-1111-2222-3333-444444444444', title: 'Calm Morning', creator: 'Ada', license: 'by', license_version: '4.0', foreign_landing_url: 'https://www.jamendo.com/track/1', url: 'https://prod-1.storage.jamendo.com/a.mp3', duration: 95000, genres: ['ambient'], mature: false }] });
   if (u.host.endsWith('jamendo.com')) return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(12)) };
   if (u.host === '127.0.0.1:8001') { // ACE-Step
+    // Taklit sunucu yalnız program sahte ACE-Step'i açtıktan sonra yanıt verir.
+    if (!require('node:fs').existsSync(path.join(process.env.TREND_DENEME, 'ace-acik'))) throw new Error('kapalı');
     if (u.pathname === '/health') return json({ data: { status: 'ok' }, code: 200, error: null });
     if (u.pathname === '/release_task') return json({ data: { task_id: 'g1', status: 'queued' }, code: 200, error: null });
     if (u.pathname === '/query_result') return json({ data: [{ task_id: 'g1', status: 1, result: JSON.stringify([{ file: '/v1/audio?path=%2Ftmp%2Fa.wav', status: 1 }]) }], code: 200, error: null });

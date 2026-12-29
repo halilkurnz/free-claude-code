@@ -6,6 +6,8 @@ const { Vault } = require('./core/vault');
 const netguardModule = require('./core/netguard');
 const { Files } = require('./core/files');
 const ttsModule = require('./core/tts');
+const { AceEngine } = require('./core/ace');
+const { AceInstaller } = require('./core/ace-install');
 const { createApi } = require('./core/api');
 const { transport } = require('./transport');
 
@@ -81,6 +83,10 @@ function platformUi() {
       });
       return r.canceled ? '' : r.filePaths[0] || '';
     },
+    async chooseEngine() {
+      const r = await dialog.showOpenDialog(win, { title: 'ACE-Step-1.5 klasörünü seç', buttonLabel: 'Bu klasörü seç', properties: ['openDirectory'] });
+      return r.canceled ? '' : r.filePaths[0] || '';
+    },
     keepAwake(on) {
       if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
       if (!on && awakeId !== null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
@@ -105,8 +111,13 @@ function start() {
   const netguard = new netguardModule.NetGuard({ vault, transport: (url, opts) => transport(net, url, opts) });
   const tts = process.platform === 'win32' ? new ttsModule.WindowsTts() : new ttsModule.EspeakTts();
   const files = new Files(path.join(app.getPath('videos'), 'TrendAvci'));
+  // Büyük dosyalar gezici profile (AppData\\Roaming) konmaz.
+  const aceDir = path.join(process.env.LOCALAPPDATA || app.getPath('userData'), 'TrendAvci-ACE-Step');
+  const aceInstaller = new AceInstaller({ dir: aceDir, fetch: (url, o) => net.fetch(url, { ...o, credentials: 'omit', cache: 'no-store' }) });
+  const ace = new AceEngine({ home: path.join(app.getPath('userData'), 'ace-step'), places: [aceDir, app.getPath('downloads'), app.getPath('documents'), app.getPath('desktop')] });
+  app.on('will-quit', () => { ace.stop(); aceInstaller.cancel(); });
   const api = createApi({
-    vault, netguard, tts, files, ui: platformUi(),
+    vault, netguard, tts, files, ace, aceInstaller, ui: platformUi(),
     info: () => ({ platform: process.platform === 'win32' ? 'windows' : 'linux', version: app.getVersion(), startView, outputDir: files.dir }),
   });
 

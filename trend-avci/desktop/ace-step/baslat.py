@@ -6,7 +6,29 @@
 """
 import os, runpy, sys
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ACE-Step-1.5")
+ROOT = os.environ["TREND_ACE_ROOT"]
+
+
+def follow_parent(pid):
+    """Close with Trend Avci, even if it crashes, so the engine never keeps the memory."""
+    import ctypes
+    import threading
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    handle = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not handle:
+        os._exit(1)
+
+    def wait():
+        k.WaitForSingleObject(handle, 0xFFFFFFFF)
+        os._exit(0)
+
+    threading.Thread(target=wait, daemon=True).start()
+
+
+if os.name == "nt" and os.environ.get("TREND_PID", "").isdigit():
+    follow_parent(int(os.environ["TREND_PID"]))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "acestep"))
 import torch
