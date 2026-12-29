@@ -41,7 +41,7 @@ FunctionEnd
 Section
   Call AcikMi
   SetOutPath "$INSTDIR"
-  File /r "${KAYNAK}/*"
+  File /r "${KAYNAK}${AYRAC}*"
   ; 1.2.0'dan kalan, artık kullanılmayan dosyalar
   Delete "$INSTDIR\electron_wer.dll"
   Delete "$INSTDIR\LICENSE"

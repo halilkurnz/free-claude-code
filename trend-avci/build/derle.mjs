@@ -33,5 +33,5 @@ writeFileSync(silinecek, [...satirlar, ...klasorler.reverse()].join('\n'));
 
 const D = process.platform === 'win32' ? '/D' : '-D';
 const cikti = path.join(kok, 'dist', `TrendAvci-Kurulum-${version}.exe`);
-calistir('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `${D}SURUM=${version}`, `${D}KAYNAK=${kaynak}`, `${D}SIMGE=${simge}`, `${D}SILINECEK=${silinecek}`, `${D}CIKTI=${cikti}`, path.join(kok, 'build', 'kurulum.nsi')]);
+calistir('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `${D}SURUM=${version}`, `${D}KAYNAK=${kaynak}`, `${D}AYRAC=${path.sep}`, `${D}SIMGE=${simge}`, `${D}SILINECEK=${silinecek}`, `${D}CIKTI=${cikti}`, path.join(kok, 'build', 'kurulum.nsi')]);
 console.log(cikti);
