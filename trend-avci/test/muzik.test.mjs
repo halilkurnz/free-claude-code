@@ -1,4 +1,4 @@
-// 1.5.0: Müzik sekmesi: besteci, örnek dinleme, yapay zekâ istekleri.
+// 1.6.0: Müzik sekmesi: besteci, örnek dinleme, yapay zekâ istekleri.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

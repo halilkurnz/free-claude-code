@@ -30,6 +30,15 @@ export function clear(el) {
   return el;
 }
 
+// Ekrandan kalkan video arkada çalmayı ve dosyayı okumayı sürdürmesin.
+export function dropVideos(el) {
+  for (const v of el.querySelectorAll('video')) {
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+  }
+}
+
 // İçeriği yeniler; dizileri düzleştirir, boş değerleri atlar.
 export const fill = (el, ...children) => add(clear(el), children);
 

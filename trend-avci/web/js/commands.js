@@ -26,6 +26,7 @@ const RULES = [
   [/^not[:\s]+(.+)$/, 'note'],
   [/^notları (dışa aktar|kaydet)$/, 'export_notes'],
   [/^ayarlar$/, 'open', 0, 'settings'],
+  [/^atölye$/, 'open', 0, 'workshop'],
   [/^müzik( yap| üret)?$/, 'open', 0, 'music'],
 ];
 
@@ -44,7 +45,7 @@ export function parseCommand(text) {
 }
 
 export const ACTIONS = new Set(['search', 'video', 'trends', 'auto_start', 'auto_stop', 'add_topic', 'note', 'open']);
-const VIEWS = new Set(['discover', 'library', 'studio', 'music', 'auto', 'settings']);
+const VIEWS = new Set(['discover', 'library', 'studio', 'workshop', 'music', 'auto', 'settings']);
 
 export function cleanActions(list) {
   return (Array.isArray(list) ? list : [])

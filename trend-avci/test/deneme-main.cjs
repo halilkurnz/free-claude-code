@@ -38,6 +38,8 @@ require.cache[t].exports.transport = async (_net, url, o) => {
     if (u.pathname === '/v1/voices') return json({ voices: ['Chirp3-HD-Kore', 'Chirp3-HD-Puck', 'Wavenet-A'].map((n) => ({ name: `tr-TR-${n}`, ssmlGender: 'FEMALE' })) });
     return json({ audioContent: wav(ses(3)).toString('base64') });
   }
+  // Atölye: aday anlardan ikisini seçen yapay zekâ.
+  if (u.host === 'generativelanguage.googleapis.com' && String(o.body).includes('Candidate moments')) return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'Maçın kırılma anları', description: 'Özet.', tags: ['maç'], hashtags: ['#maç'], moments: [{ n: 1, title: 'Seçilen an bir', why: 'Anlatıcı heyecanlanıyor' }, { n: 3, title: 'Seçilen an iki', why: 'Sonucu değiştiriyor' }] }) }] } }] });
   if (u.host === 'generativelanguage.googleapis.com') return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav(ses(3)).toString('base64') } }] } }] });
   if (u.host === 'news.google.com') {
     const madde = (t, i) => `<item><title>${t} - Haber ${i}</title><link>https://news.google.com/a${i}</link><pubDate>${new Date(Date.now() - i * 3600e3).toUTCString()}</pubDate></item>`;
@@ -52,7 +54,7 @@ require.cache[t].exports.transport = async (_net, url, o) => {
     if (u.pathname === '/v1/audio') return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(12)) };
   }
   if (u.host === '127.0.0.1:8880') return { status: 200, headers: { 'content-type': 'audio/wav' }, body: wav(ses(3)) };
-  if (u.host === 'api.groq.com') return json({ words: [{ word: 'Bu', start: 0.1, end: 0.4 }], text: '' });
+  if (u.host === 'api.groq.com') return json({ words: Array.from({ length: 200 }, (_, i) => ({ word: i ? `sözcük${i}` : 'Bu', start: i * 0.6 + 0.1, end: i * 0.6 + 0.4 })), text: '' });
   return { status: 404, headers: {}, body: Buffer.from('') };
 };
 require('../desktop/main.js');

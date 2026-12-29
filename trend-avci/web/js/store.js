@@ -17,6 +17,7 @@ export const DEFAULTS = {
     templates: [],
     musicFavorites: [],
     discover: { layout: 'cards', sort: 'attention', hideDull: true, hideDone: true },
+    workshop: { kind: 'sport', count: 5, length: 15, listen: false, language: 'tr-TR', format: '9:16', fit: 'contain', captions: true, headline: true, music: 'none', output: 'one' },
     ai: { provider: 'gemini', models: {}, customUrl: '' },
     video: {
       format: '9:16', quality: '1080', fps: 30, seconds: 75, fit: 'cover', zoom: 100,

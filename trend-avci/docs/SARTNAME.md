@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.5.0)
+# Trend Avcı: ürün şartnamesi (1.6.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 
@@ -15,7 +15,7 @@ Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme öl
 - Node.js 22.12+, kurulum dosyası için NSIS.
 
 ## 3. Ekranlar
-Keşfet · Stüdyo · Müzik · Otomatik · Kayıtlar · Ayarlar · Komut · Kilitle
+Keşfet · Stüdyo · Atölye · Müzik · Otomatik · Kayıtlar · Ayarlar · Komut · Kilitle
 
 ### Keşfet
 - Elle arama ve "Trendleri getir"; ülke, dil, süre, tarih ve sıralama filtreleri.
@@ -74,7 +74,13 @@ bitince bekler, yenilenince kuyruktan sürdürür; günlük (log). Uygulama aç�
 - Ayarlar: Genel (kayıt klasörü, parola), Servisler, Ajanlar, Kaynaklar, Marka.
 - Her üretim tek klasör: video, altyazılar, metin.
 
-### Müzik (1.5.0)
+### Atölye (1.5.0)
+- Uzun video dosyası (MP4, MKV, MOV, WebM) diskten parça parça okunur, internete yüklenmez. Kullanma hakkı kutusu zorunludur.
+- Tür (maç, film, belgesel), an sayısı ve süresi; ses yükselmesi, görüntü değişimi ve konuşma yoğunluğuna göre seçim.
+- İsteğe bağlı: aday anların sesi Groq'ta yazıya çevrilir, seçili yapay zekâ en iyilerini seçer ve başlık yazar; altyazı da bundan çıkar.
+- İzleme, başı/sonu saniye saniye düzeltme, elle an ekleme; tek video ya da her an ayrı video; özgün ses, isteğe bağlı müzik.
+
+### Müzik (1.6.0)
 - Videolardan bağımsız çalışır: kendi sekmesi, ilerlemesi, kayıt listesi ve klasörü vardır; video üretilirken de çalışır.
 - **Enstrümantal müzik** ve **Sözlü şarkı** ayrı seçeneklerdir.
 - Besteleyen: programın bestecisi (ücretsiz, internetsiz, 12 tarz, 15 sn–10 dk, yalnız enstrümantal), ACE-Step 1.5 (ücretsiz, kullanıcının
@@ -99,4 +105,4 @@ Fiyat ve ücretsiz sınırlar resmî sayfadan doğrulanır. Denenmeyen şeye "de
 
 ## 6. Henüz yapılmamış (yol haritası)
 `YOL-HARITASI.md`'ye bak (sıfırdan paketinde: yenilenmiş ekranlar ve maliyet hesabı; ardından Video
-Atölyesi: uzun video yükleme, önemli anlar, dublaj, animasyon/puzzle/sunucu görselleri).
+Atölyesi'nin kalanı: dublaj, animasyon/puzzle/sunucu görselleri).
