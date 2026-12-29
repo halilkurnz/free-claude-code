@@ -3,7 +3,7 @@ import { h, clear } from '../dom.js';
 import { call } from '../native.js';
 
 export function lockView(status, onUnlocked) {
-  if (status.passwordless) return brokenView();
+  if (status.passwordless) return brokenView(onUnlocked);
   const first = !status.exists;
   const message = h('div', { class: 'notice error', role: 'alert', hidden: true });
   const pw = h('input', { type: 'password', autocomplete: first ? 'new-password' : 'current-password', placeholder: first ? 'Yeni parola (en az 8 karakter)' : 'Parola', maxLength: 200, 'aria-label': 'Parola' });
@@ -31,6 +31,8 @@ export function lockView(status, onUnlocked) {
       if (again) again.value = '';
       await onUnlocked();
     } catch (err) {
+      // Parola doğru olsa da kayıt okunamıyor: yeniden denemek işe yaramaz.
+      if (['WRONG_DEVICE', 'CORRUPT'].includes(err.code)) return void view.replaceWith(brokenView(onUnlocked));
       fail(err.message);
       button.disabled = false;
       button.textContent = first ? 'Parolayı belirle' : 'Kilidi aç';
@@ -56,7 +58,7 @@ export function lockView(status, onUnlocked) {
       h('h1', {}, 'Trend Avcı'),
       h('p', {}, first
         ? 'Programı yalnızca senin açabilmen için bir parola belirle. Ayarların ve API anahtarların bu parolayla şifrelenir.'
-        : 'Devam etmek için parolanı gir.'),
+        : status.autoFailed ? 'Kayıtların parolasız açılamadı. Daha önce belirlediğin parolayı girersen açılır.' : 'Devam etmek için parolanı gir.'),
       pw, again, skip ? h('label', { class: 'check' }, skip, 'Bir daha açılışta parola sorma') : null, message, button,
       first ? h('p', { class: 'hint' }, 'Parola hiçbir yere gönderilmez ve kurtarılamaz; unutursan veriler silinip baştan başlanır.') : null,
       reset));
@@ -64,16 +66,23 @@ export function lockView(status, onUnlocked) {
   return view;
 }
 
-// Parolasız kasa bu Windows hesabında açılamadı (dosyalar başka bilgisayardan kopyalanmış olabilir).
-function brokenView() {
+// Kasa okunamıyor ve parola da işe yaramıyor ya da belirlenmemiş (dosyalar başka bilgisayardan kopyalanmış ya da bozulmuş olabilir).
+function brokenView(onUnlocked) {
+  const message = h('div', { class: 'notice error', role: 'alert', hidden: true });
   const view = h('div', { class: 'lock' }, h('div', { class: 'lock-card' },
     h('img', { src: 'icons/icon.png', alt: '', class: 'logo' }),
     h('h1', {}, 'Kayıtlar açılamadı'),
-    h('p', {}, 'Kayıtların bu Windows hesabına kilitli. Dosyalar başka bir bilgisayardan kopyalandıysa burada açılamaz. Kendi hesabınla giriş yaptıysan bilgisayarı yeniden başlatıp tekrar dene.'),
+    h('p', {}, 'Kayıtlı ayarların ve API anahtarların okunamadı. Önce bilgisayarı yeniden başlatıp tekrar dene. Yine olmazsa anahtarlarını yeniden girerek devam edebilirsin; eski kayıtların silinmez, kenara alınır.'),
+    message,
     h('button', { type: 'button', class: 'primary large', onClick: () => location.reload() }, 'Tekrar dene'),
     h('button', { type: 'button', class: 'link', onClick: async () => {
-      const next = await call('vault.reset');
-      if (!next.exists) location.reload();
-    } }, 'Her şeyi silip baştan başla')));
+      try {
+        await call('vault.startFresh');
+        await onUnlocked('services');
+      } catch (err) {
+        message.hidden = false;
+        message.textContent = err.message;
+      }
+    } }, 'Anahtarlarımı yeniden gireceğim')));
   return view;
 }

@@ -30,6 +30,7 @@ function createApi({ vault, netguard, tts, files, ace, aceInstaller, ui, info })
     'app.info': () => info(),
     'vault.status': () => vault.status(),
     'vault.start': async () => opened(await vault.start()),
+    'vault.startFresh': async () => opened(await vault.startFresh()),
     'vault.create': (p) => vault.create(str(p.password, 200)),
     'vault.unlock': async (p) => opened(await vault.unlock(str(p.password, 200))),
     'vault.lock': () => vault.lock(),

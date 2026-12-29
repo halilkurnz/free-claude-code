@@ -40,6 +40,8 @@ const GROUPS = [
   ]],
 ];
 
+export const openSettingsTab = (key) => { tab = key; };
+
 export function settingsView(app) {
   const keysBox = h('section', { class: 'panel' });
   const aiBox = h('section', { class: 'panel' });

@@ -15,6 +15,13 @@ app.setPath('downloads', path.join(process.env.TREND_DENEME, 'indirilenler'));
 app.setPath('documents', process.env.TREND_DENEME);
 app.setPath('desktop', process.env.TREND_DENEME);
 app.setPath('videos', path.join(process.env.TREND_DENEME, 'videolar'));
+// Açılış denemesi (acilis.mjs): silinmiş klasörlerde Electron'un attığı hatayı taklit eder.
+const eksik = (process.env.TREND_EKSIK || '').split(',').filter(Boolean);
+if (eksik.length) {
+  const asilYol = app.getPath.bind(app);
+  app.getPath = (ad) => { if (eksik.includes(ad)) throw new Error(`Failed to get '${ad}' path`); return asilYol(ad); };
+  dialog.showErrorBox = (baslik, metin) => console.log(`HATA KUTUSU ${baslik} ${metin}`);
+}
 
 const ses = (saniye) => {
   const b = Buffer.alloc(Math.round(24000 * saniye) * 2);

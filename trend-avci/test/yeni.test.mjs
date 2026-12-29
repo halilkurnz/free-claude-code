@@ -51,6 +51,55 @@ test('kasa: ilk açılış parolasız, veri şifreli, parola sonradan konup kald
   }
 });
 
+test('kasa: uymayan parolasız anahtar varsa parola sorulur, dosya silinmez', async () => {
+  const dir = tmp();
+  let v = new Vault(dir, koruma(7));
+  await v.start();
+  const eski = fs.readFileSync(path.join(dir, 'auto.bin'));
+  v.reset();
+  await v.create('uzun bir parola'); // eski sürümün açtığı parolalı kasa
+  v.setSecret('gemini', 'anahtar-1');
+  fs.writeFileSync(path.join(dir, 'auto.bin'), eski);
+
+  v = new Vault(dir, koruma(7));
+  const s = await v.start();
+  assert.deepEqual([s.unlocked, s.exists, s.passwordless, s.autoFailed], [false, true, false, true]);
+  await assert.rejects(v.startFresh(), { code: 'EXISTS' });
+  await assert.rejects(v.unlock('yanlış parola'), { code: 'BAD_PASSWORD' });
+  await assert.rejects(v.startFresh(), { code: 'EXISTS' }, 'yanlış parola kasayı kenara aldırmamalı');
+  assert.equal((await v.unlock('uzun bir parola')).unlocked, true);
+  assert.equal(v.secret('gemini').value, 'anahtar-1');
+  const kenar = fs.readdirSync(dir).find((f) => f.startsWith('eski-'));
+  assert.deepEqual(fs.readFileSync(path.join(dir, kenar, 'auto.bin')), eski);
+  await v.removePassword('uzun bir parola');
+  v = new Vault(dir, koruma(7));
+  assert.equal((await v.start()).unlocked, true);
+  assert.equal(v.secret('gemini').value, 'anahtar-1');
+});
+
+// Gerçek DPAPI gibi: başka hesabın verisinde hata atar.
+const hesap = (n) => ({ protect: (b) => Buffer.concat([Buffer.from([n]), b]), unprotect: (b) => { if (b[0] !== n) throw new Error('DPAPI'); return Buffer.from(b.subarray(1)); } });
+
+test('kasa: hiç okunamayan kayıt kenara alınır ve yeni anahtarlar kaydedilir', async () => {
+  for (const parolali of [false, true]) {
+    const dir = tmp();
+    let v = new Vault(dir, hesap(7));
+    await v.start();
+    if (parolali) await v.setPassword('uzun bir parola');
+    const veri = fs.readFileSync(path.join(dir, 'data.bin'));
+    v = new Vault(dir, hesap(9)); // başka Windows hesabı
+    await assert.rejects(v.startFresh(), { code: 'EXISTS' });
+    if (parolali) { await v.start(); await assert.rejects(v.unlock('uzun bir parola'), { code: 'WRONG_DEVICE' }); } else await assert.rejects(v.start(), { code: 'WRONG_DEVICE' });
+    assert.equal((await v.startFresh()).unlocked, true);
+    v.setSecret('gemini', 'anahtar-2');
+    const kenar = fs.readdirSync(dir).find((f) => f.startsWith('eski-'));
+    assert.deepEqual(fs.readFileSync(path.join(dir, kenar, 'data.bin')), veri);
+    v = new Vault(dir, hesap(9));
+    assert.equal((await v.start()).unlocked, true);
+    assert.equal(v.secret('gemini').value, 'anahtar-2');
+  }
+});
+
 test('dosyalar: her üretim ayrı klasörde, dışına çıkılamaz', () => {
   const Sinif = files.Files || files.FileStore || Object.values(files).find((x) => typeof x === 'function' && x.prototype?.folder);
   const f = new Sinif(tmp());

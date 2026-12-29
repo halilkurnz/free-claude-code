@@ -68,6 +68,8 @@ class Vault {
     this.dataFile = path.join(dir, 'data.bin');
     this.lockFile = path.join(dir, 'attempts.json');
     this.autoFile = path.join(dir, 'auto.bin');
+    this.autoFailed = false; // Parolasız anahtar bu çalıştırmada işe yaramadı.
+    this.unreadable = false; // Kayıtlar ne parolasız ne de parolayla okunabiliyor.
   }
 
   // Parola denemeleri sıraya girer; aynı anda birden fazla deneme sayacı atlatamaz.
@@ -82,8 +84,17 @@ class Vault {
   }
 
   // Parolasız açılış: veri anahtarı yalnızca bu Windows hesabının açabildiği biçimde (DPAPI) saklanır.
+  // Bu anahtar açamadıysa ve parolalı başlık da varsa parola sorulur.
   passwordless() {
-    return fs.existsSync(this.autoFile);
+    return fs.existsSync(this.autoFile) && !(this.autoFailed && fs.existsSync(this.headerFile));
+  }
+
+  // İşe yaramayan dosyalar silinmez, kasa klasöründe kenara alınır.
+  setAside(files) {
+    const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, '-');
+    const dir = path.join(this.dir, `eski-${stamp}`);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    for (const f of files) if (fs.existsSync(f)) fs.renameSync(f, path.join(dir, path.basename(f)));
   }
 
   writeAuto(dataKey) {
@@ -95,16 +106,20 @@ class Vault {
   start() {
     return this.serial(async () => {
       if (this.key) return this.status();
+      this.autoFailed = false;
       if (this.passwordless()) {
         let dataKey;
         try {
           if (!this.protector) throw new Error('koruma yok');
           dataKey = this.protector.unprotect(fs.readFileSync(this.autoFile).subarray(1));
           if (dataKey.length !== 32) throw new Error('boy');
-        } catch {
-          throw new VaultError('WRONG_DEVICE', 'Kayıtlı veriler bu Windows hesabıyla açılamadı.');
+          this.load(dataKey);
+        } catch (err) {
+          this.autoFailed = true;
+          if (!this.passwordless()) return this.status();
+          this.unreadable = true;
+          throw err instanceof VaultError ? err : new VaultError('WRONG_DEVICE', 'Kayıtlı veriler bu Windows hesabıyla açılamadı.');
         }
-        this.load(dataKey);
       } else if (this.protector && !this.exists()) {
         const dataKey = crypto.randomBytes(32);
         this.writeAuto(dataKey);
@@ -112,6 +127,23 @@ class Vault {
         this.state = emptyState();
         this.persist();
       }
+      return this.status();
+    });
+  }
+
+  // Okunamayan kasayı kenara alıp boş bir kasayla devam eder.
+  startFresh() {
+    return this.serial(async () => {
+      if (this.key || !this.unreadable) throw new VaultError('EXISTS', 'Var olan kayıtların yerine yenisi açılamaz.');
+      if (!this.protector) throw new VaultError('NO_PROTECTOR', 'Bu cihazda parolasız açılış güvenle yapılamıyor.');
+      this.setAside([this.dataFile, this.lockFile, this.autoFile, this.headerFile]);
+      this.autoFailed = false;
+      this.unreadable = false;
+      const dataKey = crypto.randomBytes(32);
+      this.writeAuto(dataKey);
+      this.key = dataKey;
+      this.state = emptyState();
+      this.persist();
       return this.status();
     });
   }
@@ -155,6 +187,7 @@ class Vault {
       exists: this.exists(),
       unlocked: this.key !== null,
       passwordless: this.passwordless(),
+      autoFailed: this.autoFailed,
       canSkipPassword: Boolean(this.protector),
       failedAttempts: a.failed,
       lockedUntil: a.until > this.now() ? a.until : 0,
@@ -270,8 +303,19 @@ class Vault {
 
   unlock(password) {
     return this.serial(async () => {
-      const dataKey = await this.guarded(password);
-      this.load(dataKey);
+      try {
+        this.load(await this.guarded(password));
+      } catch (err) {
+        // Yanlış parola buraya girmez: yalnız başka hesaba ait ya da bozuk kayıt.
+        if (err.code === 'WRONG_DEVICE' || err.code === 'CORRUPT') this.unreadable = true;
+        throw err;
+      }
+      this.unreadable = false;
+      if (this.autoFailed) {
+        // Parola doğru kasayı açtı: uymayan parolasız anahtar bir daha denenmesin.
+        this.setAside([this.autoFile]);
+        this.autoFailed = false;
+      }
       return this.status();
     });
   }
@@ -303,6 +347,8 @@ class Vault {
 
   reset() {
     this.lock();
+    this.autoFailed = false;
+    this.unreadable = false;
     for (const f of [this.headerFile, this.autoFile, this.dataFile, this.lockFile]) fs.rmSync(f, { force: true });
     return this.status();
   }

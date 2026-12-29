@@ -84,3 +84,4 @@ benzeri her türlü yardımcı yazıyı ekle"
 ## 30 Aralık 2026 (sesli görüşme)
 22. "Acı step [ACE-Step] dosyasını programın içerisine gömülü halde yap. Müzik üretmek istediğinde otomatik olarak kendi açılsın."
 23. "Step'in bütün dosyaları kurulum dosyasının içinde olacak değil mi? Her şey tek bir dosya içerisinde olsun. Bu dosyayı yüklediğimde bütün her şeye erişebileyim."
+24. ("Kayıtlar açılamadı" hatası üzerine) "Bu şekilde bir hata olursa uygulamayı açtığımızda parolayı sorsun. Yazdıktan sonra daha kolay olur."

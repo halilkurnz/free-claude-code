@@ -12,7 +12,7 @@ import { workshopView, resetWorkshop } from './views/workshop.js';
 import { musicView, resetMusic } from './views/music.js';
 import { maker } from './music/maker.js';
 import { autoView } from './views/auto.js';
-import { settingsView } from './views/settings.js';
+import { settingsView, openSettingsTab } from './views/settings.js';
 import { icon } from './icons.js';
 import { commandPanel, resetCommands } from './views/command.js';
 
@@ -121,14 +121,19 @@ function watchIdle() {
   }, 10000);
 }
 
-async function unlocked() {
+// goTo: açılınca gidilecek Ayarlar sekmesi (anahtarları yeniden girmek için).
+async function unlocked(goTo = '') {
   await loadAll();
   app.info = await call('app.info');
   app.passwordless = Boolean((await call('vault.status')).passwordless);
   locked = false;
   shell();
   await call('ui.secureScreen', { on: state.settings.security.secureScreen }).catch(() => {});
-  if (app.info.startView === 'studio') app.go('studio');
+  if (goTo) {
+    openSettingsTab(goTo);
+    app.go('settings');
+    toast('Yeni kayıt açıldı. Anahtarlarını buraya yeniden gir; şifreli olarak kaydedilir.', 'info', 6000);
+  } else if (app.info.startView === 'studio') app.go('studio');
   else app.go('discover');
   watchIdle();
   engine.resume();
@@ -175,7 +180,7 @@ async function boot() {
     try {
       status = await call('vault.start');
     } catch (err) {
-      toast(err.message, 'error', 15000);
+      if (!status.passwordless) toast(err.message, 'error', 15000); // Öteki durumu kilit ekranı anlatır.
     }
     if (status.unlocked) return void await unlocked();
     clear(root).append(lockView({ ...status, unlocked: false }, unlocked));
