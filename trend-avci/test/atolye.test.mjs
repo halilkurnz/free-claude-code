@@ -88,3 +88,56 @@ test('kısa videonun sesi: her an kendi yerinde, iki kanal ayrı, bir kez okunur
   assert.ok(Math.abs(sol[RATE] - 0.2) < 1e-6 && Math.abs(sol[4 * RATE] - 0.6) < 1e-6 && Math.abs(sag[RATE] + 0.1) < 1e-6);
   assert.ok(Math.abs(sol[2 * RATE]) < 0.01, 'birleşme yerinde yumuşak geçiş');
 });
+
+const { phrases, fitDub, quietSpans, gainAt } = await import('../web/js/media/dub.js');
+const { parseDub, roomFor } = await import('../web/js/ai/dubtext.js');
+const { needsHearing } = await import('../web/js/ai/pickmoments.js');
+
+test('dublaj: konuşma duraklamada, cümle sonunda ve uzayınca bölünür', () => {
+  const w = (word, start, end) => ({ word, start, end });
+  const p = phrases([w('Bir', 0, 0.6), w('gol!', 0.7, 1.5), w('Harika', 1.6, 2), w('oldu', 4, 4.5)]);
+  assert.deepEqual(p.map((x) => x.text), ['Bir gol!', 'Harika', 'oldu']);
+  const uzun = phrases(Array.from({ length: 60 }, (_, i) => w('a', i * 0.5, i * 0.5 + 0.4)));
+  assert.ok(uzun.length > 3 && uzun.every((x) => x.end - x.start <= 9));
+  assert.deepEqual(phrases([]), []);
+});
+
+test('dublaj: ses yerine oturur, üst üste binmez, sığmazsa hızlanır', () => {
+  const rahat = fitDub([1, 6], [2, 2], 10);
+  assert.deepEqual(rahat.list.map((x) => [x.start, x.factor]), [[1, 1], [6, 1]]);
+  for (const [bas, uzun, sure] of [[[0, 3, 6], [4, 4, 4], 10], [[5, 7], [5, 5], 10], [[0, 1], [9, 9], 12]]) {
+    const { list, cut } = fitDub(bas, uzun, sure);
+    list.forEach((x, i) => { if (i) assert.ok(x.start >= list[i - 1].end); assert.ok(x.factor <= 1.6 && x.factor >= 1); });
+    assert.ok(cut < 0.01, JSON.stringify([list, cut]));
+  }
+  assert.ok(fitDub([0], [30], 10).cut > 5, 'sığmayan bildirilir');
+});
+
+test('dublaj: özgün ses konuşmada kısılır, dışında açık kalır', () => {
+  const q = quietSpans([{ start: 5, end: 6 }, { start: 2, end: 4.5 }], 10);
+  assert.equal(q.length, 1);
+  assert.ok(Math.abs(gainAt(q, 4, 0.12) - 0.12) < 1e-9);
+  assert.equal(gainAt(q, 0.5, 0.12), 1);
+  assert.equal(gainAt(q, 9, 0), 1);
+});
+
+test('dublaj çevirisi: satır sayısı tutmazsa kabul edilmez', () => {
+  assert.equal(parseDub('```{"title":"T","lines":["a","b"]}```', 2).lines.length, 2);
+  assert.throws(() => parseDub('{"lines":["a"]}', 2), /Tekrar dene/);
+  assert.ok(roomFor(5, 'ja-JP') < roomFor(5, 'en-US'));
+});
+
+test('uzatılan an yeniden dinlenir', () => {
+  const m = { start: 10, end: 20, heard: [10, 20], words: [] };
+  assert.equal(needsHearing(m), false);
+  assert.equal(needsHearing({ ...m, end: 21 }), true);
+  assert.equal(needsHearing({ start: 1, end: 2 }), true);
+});
+
+test('altyazı: uzun duraklamada ekranda takılı kalmaz', async () => {
+  const { cueAt } = await import('../web/js/media/render.js');
+  const cues = [{ start: 1, end: 2 }, { start: 8, end: 9 }];
+  assert.equal(cueAt({ cues, voiceEnd: 10, linger: 0.8 }, 2.5), cues[0]);
+  assert.equal(cueAt({ cues, voiceEnd: 10, linger: 0.8 }, 5), null);
+  assert.equal(cueAt({ cues, voiceEnd: 10 }, 5), cues[0]);
+});

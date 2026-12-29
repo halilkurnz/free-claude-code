@@ -1,7 +1,7 @@
 // Atölye'yi gerçek programda, ffmpeg ile yapılan örnek uzun videoyla dener. Playwright ve ffmpeg gerekir.
 // Kullanım: node test/atolye-arayuz.mjs [dakika]. Linux'ta root olmayan kullanıcı ve xvfb-run ile.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -110,6 +110,39 @@ try {
   assert.equal(hepsi.length, 3);
   for (const k of hepsi.filter((x) => x !== ad)) assert.ok((await readdir(path.join(kok, k))).some((d) => d.endsWith('.srt')), k);
   await cek('ayri-videolar');
+
+  // Dublaj: çeviri, başka dilde ses, özgün ses konuşma sırasında kısık, iki dilde altyazı.
+  await s.evaluate(async () => { await window.desktopBridge.call('secret.set', { name: 'googletts', value: 'deneme-anahtari' }); });
+  await s.locator('nav button', { hasText: 'Kayıtlar' }).click();
+  await s.locator('nav button', { hasText: 'Atölye' }).click();
+  await s.waitForTimeout(300);
+  await s.locator('label', { hasText: 'Ne üretilsin' }).locator('select').selectOption('one');
+  const kutu = (ad) => s.locator('label.field').filter({ has: s.getByText(ad, { exact: true }) }).locator('select');
+  await kutu('Dublaj').selectOption('en-US');
+  await kutu('Ses türü').selectOption('googletts');
+  await s.locator('select[aria-label="Dublaj sesi"] option', { hasText: 'Puck' }).waitFor({ state: 'attached' });
+  await s.getByRole('heading', { name: 'Dil', exact: true }).scrollIntoViewIfNeeded();
+  await cek('dublaj-ayar');
+  await s.getByRole('button', { name: 'Kısa videoyu üret' }).click();
+  await s.locator('.item-row', { hasText: 'Turning points' }).waitFor({ timeout: uretimSuresi });
+  await cek('dublaj-hazir');
+  const dublaj = (await readdir(kok)).find((k) => k.includes('Turning points'));
+  const cikan = await readdir(path.join(kok, dublaj));
+  assert.ok(cikan.some((d) => d.endsWith('points.srt')) && cikan.some((d) => d.endsWith('.tr-TR.srt')), String(cikan));
+  assert.match(await readFile(path.join(kok, dublaj, cikan.find((d) => d.endsWith('points.srt'))), 'utf8'), /dubbed line/);
+  assert.match(await readFile(path.join(kok, dublaj, cikan.find((d) => d.endsWith('.txt'))), 'utf8'), /yapay zekâ ile İngilizce/);
+  // Örnek dublaj sesi 191 Hz, özgün ses 330 Hz: ilk 2 saniyede yalnız dublaj baskın olmalı.
+  const guc = (hz) => Number(/mean_volume: (\S+)/.exec(spawnSync('ffmpeg', ['-ss', '0.5', '-t', '2', '-i', path.join(kok, dublaj, cikan.find((d) => d.endsWith('.mp4'))), '-af', `pan=mono|c0=c0,bandpass=f=${hz}:width_type=h:w=20,bandpass=f=${hz}:width_type=h:w=20,volumedetect`, '-vn', '-f', 'null', '-']).stderr)[1]);
+  console.log('dublaj', guc(191), 'dB, özgün', guc(330), 'dB');
+  assert.ok(guc(191) > guc(330) + 15);
+
+  // Dublajsız, altyazı başka dilde.
+  await kutu('Dublaj').selectOption('');
+  await kutu('Altyazı dili').selectOption('de-DE');
+  await s.getByRole('button', { name: 'Kısa videoyu üret' }).click();
+  await s.locator('.item-row', { hasText: 'Maçın kırılma anları' }).last().waitFor({ timeout: uretimSuresi });
+  const ceviri = (await readdir(kok)).find((k) => k.includes('kırılma'));
+  assert.ok((await readdir(path.join(kok, ceviri))).some((d) => d.endsWith('.de-DE.srt')));
   assert.deepEqual(sorunlar, []);
   console.log('Atölye denemesi başarılı.', klasor);
 } catch (e) {

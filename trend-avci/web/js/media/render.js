@@ -293,7 +293,8 @@ export function cueAt(scene, t) {
   for (let i = cues.length - 1; i >= 0; i -= 1) {
     if (t >= cues[i].start - 0.05) {
       const next = cues[i + 1];
-      const until = next ? next.start : Math.max(cues[i].end, scene.voiceEnd) + 0.25;
+      // linger: gerçek kayıtta uzun duraklama olabilir; satır konuşma bittikten bu kadar sonra kalkar.
+      const until = scene.linger ? Math.min(next?.start ?? Infinity, cues[i].end + scene.linger) : next ? next.start : Math.max(cues[i].end, scene.voiceEnd) + 0.25;
       return t < until ? cues[i] : null;
     }
   }

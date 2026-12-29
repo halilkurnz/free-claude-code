@@ -1,4 +1,4 @@
-# Trend Avcı: ürün şartnamesi (1.6.0)
+# Trend Avcı: ürün şartnamesi (1.7.0)
 
 Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme ölçütü budur.
 
@@ -87,6 +87,9 @@ bitince bekler, yenilenince kuyruktan sürdürür; günlük (log). Uygulama aç�
   bilgisayarında ya da sitesinde), Google Lyria 3.5 (ücretli, isteğe bağlı).
 - Örneğe benzet: ses/video dosyası, YouTube bağlantısı (Gemini anahtarıyla) ya da doğrudan ses dosyası bağlantısı. Yalnız tarz, tempo, ton ve hava alınır.
 - Kayıt: WAV ve bilgi metni, her müzik ayrı klasörde.
+- Dublaj (1.7.0): konuşma Groq'ta yazıya, seçili yapay zekâda süreye sığacak çeviriye, seçilen seste konuşmaya çevrilir. Özgün ses konuşma
+  sırasında kısılır ya da kapanır, dışında aynen kalır. Tek ses kullanılır, dudak hareketi değişmez. Başlık ve altyazı da çevrilir.
+- Dublajsız videoda altyazı başka dilde gösterilebilir; iki dilin dosyası da kaydedilir.
 
 ## 4. Güvenlik (zorunlu)
 "Güvenlik açıklarını tara. Başka bir kişi tarafından ulaşılabilir olmasın. Saldırılara karşı güvenli bir

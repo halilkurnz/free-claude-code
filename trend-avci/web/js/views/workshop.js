@@ -8,9 +8,15 @@ import { stopPlayback } from '../media/play.js';
 import { MUSIC_STYLES } from '../media/audio.js';
 import { openLong, analyzeLong, thumbnails } from '../media/longvideo.js';
 import { KINDS, findMoments, nudge } from '../media/moments.js';
-import { hearMoments, chooseMoments, momentText } from '../ai/pickmoments.js';
+import { hearMoments, chooseMoments, momentText, needsHearing } from '../ai/pickmoments.js';
 import { produceMoments } from '../media/recut.js';
-import { LANGUAGES } from '../ai/script.js';
+import { LANGUAGES, languageInfo } from '../ai/script.js';
+import { agentsFor } from '../ai/agents.js';
+import { hasRecordings } from '../ai/voiceclone.js';
+import { CLOUD, cloudVoices, estimate } from '../media/cloud-voice.js';
+import { narrate, deviceVoices, voicesFor } from '../media/voice.js';
+import { confirmCloneConsent } from './studio-voice.js';
+import { playButton } from './play-button.js';
 
 const LENGTHS = [[8, '8 saniye'], [15, '15 saniye'], [30, '30 saniye'], [60, '1 dakika']];
 const fresh = () => ({ file: null, url: '', media: null, track: null, allowed: false, moments: null, title: '', details: {}, notes: [], results: [], busy: false });
@@ -143,15 +149,20 @@ export function workshopView(app) {
     stopWatching();
     return busy(`Kısa video: ${title}`, resultPanel, async (mine, { signal, onProgress }) => {
       let moments = list;
-      if (options.captions && options.listen && keys.groq && mine.media.audio && list.some((m) => !m.words)) {
+      const voice = dubReady() && options.dub ? dubVoice(settings, options) : null;
+      if ((voice || (options.captions && options.listen && keys.groq && mine.media.audio)) && list.some(needsHearing)) {
         onProgress('Konuşma yazıya çevriliyor', 0);
         try {
-          moments = await hearMoments(mine.media, list, options.language, { signal });
+          const missing = list.filter(needsHearing);
+          const heard = await hearMoments(mine.media, missing, options.language, { signal });
+          moments = list.map((m) => (missing.includes(m) ? heard[missing.indexOf(m)] : m));
         } catch (err) {
-          if (signal.aborted) throw err;
+          if (signal.aborted || voice) throw err;
           toast(`Altyazı hazırlanamadı: ${err.message}`, 'error', 9000);
         }
       }
+      if (voice && !moments.some(momentText)) throw new Error('Seçtiğin anlarda konuşma bulunamadı, dublaj yapılamıyor. Dublajı kapat ya da başka anlar seç.');
+      if (voice && options.output === 'each' && !moments.every(momentText)) toast('Konuşma olmayan anlar dublajsız üretilecek.', 'info', 9000);
       const groups = options.output === 'each' ? moments.map((m, i) => [[m], m.title || `${title} ${i + 1}`]) : [[moments, title]];
       const old = mine.results;
       mine.results = [];
@@ -159,16 +170,78 @@ export function workshopView(app) {
       for (const r of old) if (r.url) URL.revokeObjectURL(r.url);
       for (const [i, [part, name]] of groups.entries()) {
         const result = await produceMoments({
-          media: mine.media, blob: mine.file, fileName: mine.file.name, moments: part, title: name, details: mine.details, language: options.language, options, settings, signal,
+          media: mine.media, blob: mine.file, fileName: mine.file.name, moments: part, title: name, details: mine.details, language: options.language, options, settings, voice: part.some(momentText) ? voice : null, signal,
           onProgress: (s, p) => onProgress(groups.length > 1 ? `${s} (${i + 1}/${groups.length})` : s, (i + p) / groups.length),
         });
-        recordProduced({ title: name, result, sourceUrl: '', script: null, from: 'workshop' });
+        const shown = result.title;
+        for (const w of result.warnings) toast(w, 'info', 12000);
+        recordProduced({ title: shown, result, sourceUrl: '', script: null, from: 'workshop' });
         await save('library');
-        mine.results.push({ ...result, title: name, url: result.blob ? URL.createObjectURL(result.blob) : '', blob: null });
+        mine.results.push({ ...result, title: shown, url: result.blob ? URL.createObjectURL(result.blob) : '', blob: null });
       }
       toast(groups.length > 1 ? `${groups.length} kısa video hazır.` : `Video hazır: ${title}`);
     });
   };
+
+  // --- Dublaj ---
+  const dubReady = () => Boolean(keys.groq) && Boolean(work.media?.audio) && state.settings.ai.provider !== 'offline';
+  const dubMissing = () => (!work.media?.audio ? 'Dublaj için videonun sesinin okunabilmesi gerekir.'
+    : !keys.groq ? 'Dublaj için Ayarlar → Servisler’e ücretsiz Groq anahtarı ekle (konuşmayı yazıya çevirir).'
+      : 'Dublaj için Ayarlar → Servisler’de çeviriyi yapacak bir yapay zekâ seç.');
+
+  // Stüdyo'daki model ayarları kullanılır; dil ve ses Atölye'de seçilenlerdir.
+  function dubVoice(settings, options) {
+    const v = { ...settings.video, language: options.dub, dialect: '', voiceEngine: options.dubEngine, rate: 1, pitch: 1 };
+    const cloud = CLOUD[options.dubEngine];
+    if (cloud) v[cloud.voiceKey] = options.dubVoice || (options.dubEngine === 'gemini' ? settings.video.geminiVoice : '');
+    else if (options.dubEngine === 'native') v.voice = options.dubVoice;
+    return v;
+  }
+
+  const SAMPLES = { tr: 'Merhaba, bu dublaj sesinin kısa bir örneğidir.', en: 'Hello, this is a short sample of the dubbing voice.', de: 'Hallo, das ist eine kurze Probe der Synchronstimme.', fr: 'Bonjour, voici un court exemple de la voix du doublage.', es: 'Hola, esta es una breve muestra de la voz del doblaje.', it: 'Ciao, questo è un breve esempio della voce del doppiaggio.', pt: 'Olá, esta é uma pequena amostra da voz da dublagem.', ru: 'Здравствуйте, это короткий пример голоса дубляжа.', ar: 'مرحبا، هذه عينة قصيرة من صوت الدبلجة.', az: 'Salam, bu dublyaj səsinin qısa nümunəsidir.', fa: 'سلام، این نمونه کوتاهی از صدای دوبله است.', hi: 'नमस्ते, यह डबिंग आवाज़ का एक छोटा नमूना है।', ja: 'こんにちは、これは吹き替え音声の短いサンプルです。', ko: '안녕하세요, 더빙 목소리의 짧은 예시입니다.', zh: '你好，这是配音声音的简短示例。' };
+
+  function voiceList() {
+    const engine = o().dubEngine;
+    if (engine === 'clone' || engine.startsWith('agent:')) return null;
+    const holder = h('select', { 'aria-label': 'Dublaj sesi', onChange: (e) => set('dubVoice')(e.target.value) }, h('option', { value: '' }, 'Yükleniyor…'));
+    const say = (text) => fill(holder, h('option', { value: '' }, text));
+    const load = engine === 'native'
+      ? deviceVoices().then((all) => voicesFor(all, o().dub).map((x) => [x.id, `${x.name} (${x.lang})`]))
+      : cloudVoices(engine, dubVoice(state.settings, o()));
+    load.then((list) => {
+      if (!list.length) return say(engine === 'native' ? 'Bilgisayarında bu dilde ses yok' : 'Bu dilde ses yok');
+      fill(holder, list.map(([id, name]) => h('option', { value: id }, name)));
+      const wanted = o().dubVoice || (engine === 'gemini' ? state.settings.video.geminiVoice : '');
+      holder.value = list.some(([id]) => id === wanted) ? wanted : list[0][0];
+      return undefined;
+    }).catch((e) => { say('Sesler alınamadı'); toast(e.message, 'error', 9000); });
+    return field('Dublaj sesi', holder, engine === 'native' ? 'Listede ses yoksa Windows Ayarlar → Saat ve dil → Konuşma bölümünden o dilin sesini ekle ya da başka bir ses türü seç.' : '');
+  }
+
+  function dubBox(list) {
+    if (!dubReady()) return h('p', { class: 'hint' }, dubMissing());
+    const change = (key, extra = {}) => async (x) => { Object.assign(o(), { [key]: x }, extra); await save('settings'); paintMake(); };
+    const targets = LANGUAGES.filter((l) => l[0].slice(0, 2) !== o().language.slice(0, 2)).map((l) => [l[0], l[1]]);
+    if (o().dub && !targets.some(([id]) => id === o().dub)) o().dub = '';
+    const engines = [['native', 'Bilgisayarın sesi (anahtarsız)'], ...Object.entries(CLOUD).filter(([, c]) => keys[c.key]).map(([id, c]) => [id, c.label]),
+      ...agentsFor('voice').map((a) => [`agent:${a.id}`, `Ajan: ${a.name}`]), ...(hasRecordings() ? [['clone', 'Kendi sesimin kopyası']] : [])];
+    if (!engines.some(([id]) => id === o().dubEngine)) o().dubEngine = 'native';
+    const language = field('Dublaj', select([['', 'Yok, özgün konuşma kalsın'], ...targets], o().dub, change('dub', { dubVoice: '' })));
+    if (!o().dub) return h('div', { class: 'form-grid' }, language);
+    const chars = list.reduce((n, m) => n + (momentText(m).length || (m.end - m.start) * 13), 0);
+    const usd = estimate(dubVoice(state.settings, o()), chars);
+    return h('div', { class: 'stack' },
+      h('div', { class: 'form-grid' }, language,
+        field('Ses türü', select(engines, o().dubEngine, async (x) => {
+          if (x === 'clone' && !(await confirmCloneConsent())) { paintMake(); return; }
+          await change('dubEngine', { dubVoice: '' })(x);
+        })),
+        voiceList(),
+        field('Özgün ses', select([['low', 'Konuşma sırasında arkada kısık'], ['off', 'Konuşma sırasında tamamen kapalı']], o().dubKeep, set('dubKeep')), 'Konuşma olmayan yerlerde özgün ses aynen duyulur.')),
+      h('div', { class: 'row wrap' }, playButton({ label: 'Sesi dinle', load: async () => (await narrate([{ narration: SAMPLES[o().dub.slice(0, 2)] || SAMPLES.en }], dubVoice(state.settings, o())))[0].samples }),
+        usd ? h('span', { class: 'hint' }, `Ücretsiz hakkın dışında seslendirme yaklaşık ${usd.toLocaleString('tr-TR', { maximumSignificantDigits: 2 })} ABD doları.`) : null),
+      h('p', { class: 'hint' }, `Seçtiğin anların sesi yazıya çevrilmek için Groq’a, yazısı çeviri için seçtiğin yapay zekâya${o().dubEngine === 'native' ? '' : ', çevirisi de seçtiğin ses servisine'} gönderilir. Bütün konuşmacılar aynı sesle seslendirilir; dudak hareketi değişmez. Başlık ve altyazı da ${languageInfo(o().dub)[1]} olur, özgün altyazı ayrı dosyada verilir.`));
+  }
 
   function stopWatching() {
     stopAt = Infinity;
@@ -282,8 +355,10 @@ export function workshopView(app) {
         field('Biçim', select([['9:16', 'Dikey (Shorts, Reels, TikTok)'], ['16:9', 'Yatay (YouTube)'], ['1:1', 'Kare'], ['4:5', 'Dikey gönderi']], o().format, set('format'))),
         field('Yerleşim', select([['contain', 'Görüntünün tamamı, kenarlar bulanık'], ['cover', 'Ekranı doldur, kenarları kırp']], o().fit, set('fit'))),
         field('Arka plan müziği', select([['none', 'Yok, yalnız videonun sesi'], ...MUSIC_STYLES], o().music, set('music')))),
+      h('h3', {}, 'Dil'), dubBox(list),
       toggle('Başlığı ilk saniyelerde ekrana yaz', o().headline, set('headline')),
-      words ? toggle('Konuşmalara altyazı ekle', o().captions, set('captions')) : h('p', { class: 'hint' }, 'Altyazı için 2. adımda “Konuşmaları da dinle”yi aç.'),
+      words || (o().dub && dubReady()) ? [toggle('Konuşmalara altyazı ekle', o().captions, set('captions', true)),
+        o().captions && !(o().dub && dubReady()) && state.settings.ai.provider !== 'offline' ? h('div', { class: 'form-grid' }, field('Altyazı dili', select([['', 'Konuşulan dil'], ...LANGUAGES.filter((l) => l[0] !== o().language).map((l) => [l[0], l[1]])], o().captionLanguage, set('captionLanguage')))) : null] : h('p', { class: 'hint' }, 'Altyazı için 2. adımda “Konuşmaları da dinle”yi aç.'),
       h('p', { class: 'hint' }, `${list.length} an seçili, toplam ${clock(seconds)}. Kalite, altyazı biçimi, logo ve kanal adı Stüdyo ve Ayarlar’daki gibidir.`),
       o().output === 'one' && list.length && seconds < 60 ? h('div', { class: 'notice warn' }, 'Video bir dakikadan kısa olacak. Uzatmak için an ekle ya da anları uzat.') : null,
       h('button', { type: 'button', class: 'primary', disabled: work.busy || !list.length || !work.allowed, onClick: make }, work.busy ? 'Çalışıyor…' : 'Kısa videoyu üret'));

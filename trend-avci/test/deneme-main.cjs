@@ -38,6 +38,17 @@ require.cache[t].exports.transport = async (_net, url, o) => {
     if (u.pathname === '/v1/voices') return json({ voices: ['Chirp3-HD-Kore', 'Chirp3-HD-Puck', 'Wavenet-A'].map((n) => ({ name: `tr-TR-${n}`, ssmlGender: 'FEMALE' })) });
     return json({ audioContent: wav(ses(3)).toString('base64') });
   }
+  // Atölye dublajı: her satırın çevirisi, istenen sayıda.
+  if (u.host === 'generativelanguage.googleapis.com' && String(o.body).includes('You write dubbing scripts')) {
+    const istek = JSON.parse(o.body).contents[0].parts[0].text;
+    const { lines } = JSON.parse(istek.slice(istek.lastIndexOf('\n') + 1));
+    return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'Turning points', description: 'Short summary.', lines: lines.map((_, i) => `This is dubbed line number ${i + 1}.`) }) }] } }] });
+  }
+  if (u.host === 'generativelanguage.googleapis.com' && String(o.body).includes('You translate video subtitles')) {
+    const istek = JSON.parse(o.body).contents[0].parts[0].text;
+    const { lines } = JSON.parse(istek.slice(istek.lastIndexOf('\n') + 1));
+    return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ lines: lines.map((_, i) => `Subtitle ${i + 1}`) }) }] } }] });
+  }
   // Atölye: aday anlardan ikisini seçen yapay zekâ.
   if (u.host === 'generativelanguage.googleapis.com' && String(o.body).includes('Candidate moments')) return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'Maçın kırılma anları', description: 'Özet.', tags: ['maç'], hashtags: ['#maç'], moments: [{ n: 1, title: 'Seçilen an bir', why: 'Anlatıcı heyecanlanıyor' }, { n: 3, title: 'Seçilen an iki', why: 'Sonucu değiştiriyor' }] }) }] } }] });
   if (u.host === 'generativelanguage.googleapis.com') return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav(ses(3)).toString('base64') } }] } }] });

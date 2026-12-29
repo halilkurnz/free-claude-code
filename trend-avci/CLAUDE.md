@@ -13,7 +13,7 @@ Temel, kullanıcının kendi 1.2.0 programıdır: görünümünü ve davranış�
 - Yapay zekâ sesleri `web/js/media/cloud-voice.js` içindeki `CLOUD` tablosunda. Yeni anahtar üç yere eklenir:
   `vault.js` SECRET_NAMES, `netguard.js` AUTH ve BUILTIN_HOSTS, `views/settings.js` GROUPS.
 - Görsel kaynakları `media/visuals.js`, müzik `media/music.js`, dış ajanlar `ai/agents.js`, konu puanı `sources/score.js`, hızlı üretim `quick.js`.
-- Atölye (uzun videodan kısa): `views/workshop.js` ekran · `media/longvideo.js` dosya okuma · `media/moments.js` an seçimi (saf) · `ai/pickmoments.js` konuşmaya göre seçim · `media/recut.js` üretim.
+- Atölye (uzun videodan kısa): `views/workshop.js` ekran · `media/longvideo.js` dosya okuma · `media/moments.js` an seçimi (saf) · `ai/pickmoments.js` konuşmaya göre seçim · `media/recut.js` üretim · dublaj: `ai/dubtext.js` çeviri, `media/dub.js` zamana oturtma (saf).
 - Açılışta parola istenmez (kullanıcının isteği); veri anahtarı DPAPI ile korunur (`auto.bin`). İsteyen Ayarlar’dan parola koyar.
 - Paket adı, `productName` ve kurulum klasörü değişirse eski kasa bulunamaz; değiştirme.
 

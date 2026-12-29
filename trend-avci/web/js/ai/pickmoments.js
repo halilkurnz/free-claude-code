@@ -17,8 +17,11 @@ export async function hearMoments(media, moments, language, { signal } = {}) {
   }
   const marks = await wordMarks(voice, language, { signal });
   // Duyulan zamanlar an'ın başına göre değil, videoya göre saklanır: kenarlar sonradan oynatılabilir.
-  return moments.map((m, i) => ({ ...m, words: (marks[i] || []).map((w) => ({ word: w.word.trim(), start: m.start + w.start, end: m.start + w.end })) }));
+  return moments.map((m, i) => ({ ...m, heard: [m.start, m.end], words: (marks[i] || []).map((w) => ({ word: w.word.trim(), start: m.start + w.start, end: m.start + w.end })) }));
 }
+
+// An hiç dinlenmemişse ya da sonradan dinlenen yerin dışına uzatıldıysa yeniden dinlenir.
+export const needsHearing = (m) => !m.words || m.start < m.heard[0] - 0.1 || m.end > m.heard[1] + 0.1;
 
 export const momentText = (m) => (m.words || []).filter((w) => w.start >= m.start - 0.05 && w.end <= m.end + 0.3).map((w) => w.word).join(' ');
 
