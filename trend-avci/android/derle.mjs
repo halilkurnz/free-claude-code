@@ -33,17 +33,26 @@ for (const d of ['sinif', 'dex', 'assets', 'res.zip', 'ham.apk', 'hizali.apk']) 
 for (const d of ['sinif', 'dex']) fs.mkdirSync(path.join(cikti, d));
 fs.cpSync(path.join(kok, '..', 'web'), path.join(cikti, 'assets', 'web'), { recursive: true });
 
+// Deneme dosyasına, gerçek Android'de çalışan sınama sınıfı da eklenir.
+const deneme = Boolean(process.env.DENEME_APK);
+let manifest = path.join(kok, 'AndroidManifest.xml');
+if (deneme) {
+  const metin = fs.readFileSync(manifest, 'utf8').replace('</manifest>', '<instrumentation android:name=".CihazDenemesi" android:targetPackage="com.trendavci.app" /></manifest>');
+  manifest = path.join(cikti, 'AndroidManifest.xml');
+  fs.writeFileSync(manifest, metin);
+}
+
 calis(t('aapt2'), 'compile', '--dir', path.join(kok, 'res'), '-o', 'res.zip');
-calis(t('aapt2'), 'link', ...(process.env.DENEME_APK ? ['--debug-mode'] : []), '-o', 'ham.apk', '-I', platform, '--manifest', path.join(kok, 'AndroidManifest.xml'), '-A', 'assets', '--java', 'sinif',
+calis(t('aapt2'), 'link', ...(deneme ? ['--debug-mode'] : []), '-o', 'ham.apk', '-I', platform, '--manifest', manifest, '-A', 'assets', '--java', 'sinif',
   '--min-sdk-version', '29', '--target-sdk-version', '35', '--version-name', surum, '--version-code', String(a * 10000 + b * 100 + c), 'res.zip');
 const java = path.join(kok, 'src/com/trendavci/app');
 calis('javac', '-nowarn', '-encoding', 'UTF-8', '--release', '11', '-cp', platform, '-d', 'sinif',
-  'sinif/com/trendavci/app/R.java', ...fs.readdirSync(java).map((x) => path.join(java, x)));
+  'sinif/com/trendavci/app/R.java', ...fs.readdirSync(java).map((x) => path.join(java, x)), ...(deneme ? [path.join(kok, 'test/CihazDenemesi.java')] : []));
 const siniflar = fs.readdirSync(path.join(cikti, 'sinif'), { recursive: true }).filter((x) => x.endsWith('.class')).map((x) => path.join('sinif', x));
 calis(t('d8'), '--release', '--min-api', '29', '--lib', platform, '--output', 'dex', ...siniflar);
 calis('zip', '-q', '-j', 'ham.apk', 'dex/classes.dex');
 calis(t('zipalign'), '-f', '-P', '16', '4', 'ham.apk', 'hizali.apk');
-const apk = path.join(cikti, `TrendAvci-${surum}${process.env.DENEME_APK ? '-deneme' : ''}.apk`);
+const apk = path.join(cikti, `TrendAvci-${surum}${deneme ? '-deneme' : ''}.apk`);
 calis(t('apksigner'), 'sign', '--ks', imza, '--ks-type', 'PKCS12', '--ks-pass', `file:${parola}`, '--out', apk, 'hizali.apk');
 calis(t('apksigner'), 'verify', '--verbose', '--print-certs', apk);
 console.log(apk, fs.statSync(apk).size);

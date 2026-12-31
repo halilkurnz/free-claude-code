@@ -21,7 +21,12 @@ export const ANDROID = Boolean(globalThis.window?.AndroidBridge);
 
 function androidCall(method, raw) {
   // Adres burada tek biçime getirilir; yerel katman yine de kendi denetimini yapar.
-  const params = typeof raw.url === 'string' && URL.canParse(raw.url) ? { ...raw, url: new URL(raw.url).href } : raw;
+  let params = raw;
+  if (typeof raw.url === 'string') {
+    try {
+      params = { ...raw, url: new URL(raw.url).href };
+    } catch { /* geçersiz adres: yerel katman reddeder */ }
+  }
   return new Promise((resolve) => {
     seq += 1;
     const id = String(seq);

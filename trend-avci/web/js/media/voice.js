@@ -11,7 +11,7 @@ export const VOICE_RATE = 24000;
 
 let voiceCache = null;
 export async function deviceVoices() {
-  if (!voiceCache) voiceCache = (await call('tts.voices')).voices;
+  if (!voiceCache?.length) voiceCache = (await call('tts.voices')).voices;
   return voiceCache;
 }
 

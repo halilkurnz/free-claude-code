@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.util.Log;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import org.json.JSONObject;
 final class Konusma {
     private final Context c;
     private TextToSpeech motor;
+    int beklemeSayisi = 16; // deneme, yavaş sanal telefonda artırır
 
     Konusma(Context c) { this.c = c; }
 
@@ -39,17 +41,24 @@ final class Konusma {
         return motor = t;
     }
 
+    // Motor yeni açıldığında liste boş ya da "yüklü değil" işaretli dönebilir: kısa süre yeniden sorulur.
     private List<Voice> sesler() throws Exception {
-        List<Voice> out = new ArrayList<>();
-        java.util.Set<Voice> hepsi = motor().getVoices();
-        if (hepsi != null) {
-            for (Voice v : hepsi) {
-                boolean yuklu = v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
-                if (yuklu && !v.isNetworkConnectionRequired()) out.add(v);
+        for (int i = 0; ; i++) {
+            List<Voice> out = new ArrayList<>();
+            java.util.Set<Voice> hepsi = motor().getVoices();
+            if (hepsi != null) {
+                for (Voice v : hepsi) {
+                    boolean yuklu = v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+                    if (yuklu && !v.isNetworkConnectionRequired()) out.add(v);
+                }
             }
+            if (!out.isEmpty() || i >= beklemeSayisi) {
+                Collections.sort(out, (a, b) -> a.getName().compareTo(b.getName()));
+                return out;
+            }
+            Log.i("TrendAvci", "ses listesi bekleniyor: " + (hepsi == null ? "yok" : String.valueOf(hepsi.size())));
+            Thread.sleep(500);
         }
-        Collections.sort(out, (a, b) -> a.getName().compareTo(b.getName()));
-        return out;
     }
 
     synchronized JSONObject liste() throws Exception {
