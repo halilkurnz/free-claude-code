@@ -1,7 +1,7 @@
 # Trend Avcı (1.2.0 üzerine)
 
 Kullanıcıyla Türkçe konuş; yazılımcı değil. Önce docs/SARTNAME.md ve docs/ISTEKLER.md dosyalarını oku.
-Güvenlik bölümü zorunlu. Windows (EXE) ve Android (APK) birlikte korunur; kullanıcı APK'yı 31 Aralık 2026'da istedi.
+Güvenlik bölümü zorunlu. **Her istek Windows (EXE) içindir.** Kullanıcı açıkça "APK" demedikçe APK derleme, gönderme, önerme.
 Küçük aşamalarla ilerle, her aşamada çalışan bir uygulama bırak ve test yaz. Dış servislerin adreslerini,
 model adlarını, fiyat ve sınırlarını resmî sayfadan doğrula. Anahtarları sohbete isteme. Denenmeyeni söyle.
 
