@@ -221,7 +221,7 @@ export function lookPanel({ studio, onChange, onMyVoice }) {
   function videoTab() {
     return h('div', { class: 'form-grid' },
       field('Video biçimi', pickSetting([['9:16', 'Dikey 9:16 (Shorts, Reels, TikTok)'], ['16:9', 'Yatay 16:9 (YouTube)'], ['1:1', 'Kare 1:1'], ['4:5', 'Dikey 4:5 (Instagram akışı)']], 'format')),
-      field('Çözünürlük', pickSetting([['720', '720p (hızlı)'], ['1080', '1080p'], ['2160', '4K (güçlü bilgisayar gerekir)']], 'quality')),
+      field('Çözünürlük', pickSetting([['720', '720p (hızlı)'], ['1080', '1080p'], ['2160', '4K (güçlü cihaz gerekir)']], 'quality')),
       field('Kare hızı', pickSetting([['24', '24'], ['30', '30']], 'fps')),
       field('Görsel yerleşimi', pickSetting([['cover', 'Ekranı doldur (kırparak)'], ['contain', 'Tamamını göster (bulanık arka plan)']], 'fit')),
       field('Hareket / yakınlaştırma', range(v, 'zoom', 0, 250, 10, percent)),

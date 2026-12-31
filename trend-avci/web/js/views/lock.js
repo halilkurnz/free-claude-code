@@ -1,6 +1,6 @@
 // Parola oluşturma ve kilit açma ekranı.
 import { h, clear } from '../dom.js';
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 
 export function lockView(status, onUnlocked) {
   if (status.passwordless) return brokenView();
@@ -64,12 +64,12 @@ export function lockView(status, onUnlocked) {
   return view;
 }
 
-// Parolasız kasa bu Windows hesabında açılamadı (dosyalar başka bilgisayardan kopyalanmış olabilir).
+// Parolasız kasa bu Windows hesabında ya da telefonda açılamadı (dosyalar başka bilgisayardan kopyalanmış olabilir).
 function brokenView() {
   const view = h('div', { class: 'lock' }, h('div', { class: 'lock-card' },
     h('img', { src: 'icons/icon.png', alt: '', class: 'logo' }),
     h('h1', {}, 'Kayıtlar açılamadı'),
-    h('p', {}, 'Kayıtların bu Windows hesabına kilitli. Dosyalar başka bir bilgisayardan kopyalandıysa burada açılamaz. Kendi hesabınla giriş yaptıysan bilgisayarı yeniden başlatıp tekrar dene.'),
+    h('p', {}, ANDROID ? 'Kayıtların bu telefonun güvenli anahtar deposuna kilitli ve şu an açılamıyor. Telefonu yeniden başlatıp tekrar dene.' : 'Kayıtların bu Windows hesabına kilitli. Dosyalar başka bir bilgisayardan kopyalandıysa burada açılamaz. Kendi hesabınla giriş yaptıysan bilgisayarı yeniden başlatıp tekrar dene.'),
     h('button', { type: 'button', class: 'primary large', onClick: () => location.reload() }, 'Tekrar dene'),
     h('button', { type: 'button', class: 'link', onClick: async () => {
       const next = await call('vault.reset');

@@ -1,7 +1,7 @@
 // Kullanıcının kendi sesiyle seslendirme.
 // 1) Gemini "ses kopyalama": kısa bir örnek + onay cümlesi Google'a gönderilir, 7 gün geçerli bir ses anahtarı döner.
 // 2) Anahtar alınamazsa: kullanıcının sesine en yakın cihaz sesi, perde ve hız ayarı.
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 import { postJson, base64ToBytes, bytesToBase64, HttpError } from '../net.js';
 import { state, save } from '../store.js';
 import { rateLimitFrom } from './providers.js';
@@ -43,7 +43,7 @@ export async function prepareRecording(blob, { max = MAX_SAMPLE } = {}) {
     if (Math.abs(x) > 0.995) clipped += 1;
   }
   if (clipped > samples.length * 0.002) throw new Error('Ses patlamış. Mikrofondan biraz uzaklaş ve yeniden kaydet.');
-  if (peak < 0.02) throw new Error('Ses çok kısık. Mikrofona yaklaş ya da Windows’tan mikrofon düzeyini yükselt.');
+  if (peak < 0.02) throw new Error(ANDROID ? 'Ses çok kısık. Telefona yaklaşıp tekrar kaydet.' : 'Ses çok kısık. Mikrofona yaklaş ya da Windows’tan mikrofon düzeyini yükselt.');
   samples = samples.map((x) => (x / peak) * 0.89);
   const speaking = speechSpans(samples, VOICE_RATE).reduce((s, x) => s + x.end - x.start, 0);
   return { base64: bytesToBase64(wavBytes(samples, VOICE_RATE)), seconds: samples.length / VOICE_RATE, speaking, samples };

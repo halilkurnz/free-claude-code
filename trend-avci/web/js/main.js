@@ -1,6 +1,6 @@
 // Uygulamanın girişi: kilit, gezinme ve alttaki iş çubuğu.
 import { h, clear, toast } from './dom.js';
-import { call, onNativeEvent } from './native.js';
+import { call, onNativeEvent, ANDROID } from './native.js';
 import { state, loadAll, unload } from './store.js';
 import { jobs } from './jobs.js';
 import { engine } from './auto/engine.js';
@@ -152,6 +152,19 @@ window.__back = () => {
 onNativeEvent((data) => {
   if (data?.type === 'open-view' && !locked) app.go(data.view);
 });
+
+// Telefonda ekran kapanırsa üretim durur: iş sürerken ekran açık tutulur.
+if (ANDROID) {
+  let last = false;
+  let at = 0;
+  jobs.subscribe((job) => {
+    const on = Boolean(job) || engine.running;
+    if (on === last && Date.now() - at < 15000) return;
+    last = on;
+    at = Date.now();
+    call('ui.keepAwake', { on }).catch(() => {});
+  });
+}
 
 async function boot() {
   if (!window.VideoEncoder || !window.AudioEncoder) {

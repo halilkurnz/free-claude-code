@@ -6,7 +6,7 @@ Bu belge uygulamanın ne yaptığını anlatır. Sıfırdan yazarken bitirme öl
 - Her konuda çok izlenen/okunan içeriği bulan, ondan özgünlük katarak sesli ve altyazılı video üreten,
   yanında yayın için metin dosyası veren, kurulabilir uygulama.
 - Windows: tek kurulum dosyası (EXE), tek kısayol, yönetici izni istemez.
-- Android (10+): APK. **Yalnız kullanıcı isteyince.**
+- Android (10+): APK. Kullanıcı 31 Aralık 2026'da istedi.
 - Arayüz tümüyle Türkçe. Kullanıcı yazılımcı değil.
 
 ## 2. Teknik tercih (denenmiş yapı)

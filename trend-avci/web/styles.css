@@ -540,3 +540,13 @@ button.more { align-self: center; }
 .item-row.list { flex-direction: row; }
 .toolbar-main.search-line { min-width: 330px; }
 .step.done .step-no { color: var(--bg); }
+
+/* Telefon: satırlardaki düğmeler ekrana sığsın */
+@media (max-width: 560px) {
+  .item-row .actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .item-row .row-main { min-width: 0; flex: 1 1 70%; }
+}
+@media (max-width: 760px) {
+  .toolbar > .toolbar-main { flex: 1 1 100%; min-width: 0; }
+  .toolbar > select { flex: 1 1 40%; min-width: 130px; white-space: nowrap; }
+}

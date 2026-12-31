@@ -16,7 +16,12 @@ window.__nativeResult = (id, json) => {
   p(JSON.parse(json));
 };
 
-function androidCall(method, params) {
+// Telefon sürümü mü? Yalnız metin ve düğme seçiminde kullanılır.
+export const ANDROID = Boolean(globalThis.window?.AndroidBridge);
+
+function androidCall(method, raw) {
+  // Adres burada tek biçime getirilir; yerel katman yine de kendi denetimini yapar.
+  const params = typeof raw.url === 'string' && URL.canParse(raw.url) ? { ...raw, url: new URL(raw.url).href } : raw;
   return new Promise((resolve) => {
     seq += 1;
     const id = String(seq);

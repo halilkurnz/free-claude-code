@@ -1,6 +1,6 @@
 // Her arama kutusunun yanındaki araçlar: mikrofon, geçmiş ve favoriler.
 import { h, fill, toast } from '../dom.js';
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 import { state, save } from '../store.js';
 import { startRecording } from '../media/recorder.js';
 import { transcribe, cleanTranscript, onAndroid, canTranscribe } from '../ai/listen.js';
@@ -26,7 +26,7 @@ export async function rememberSearch(key, text) {
   await save('settings');
 }
 
-const NO_KEY = 'Google mikrofonu için Ayarlar bölümüne Google Gemini (ücretsiz) ya da Cloud Speech-to-Text anahtarı ekle. Windows’ta kutuya tıklayıp Windows + H tuşlarıyla da konuşarak yazabilirsin.';
+const NO_KEY = `Google mikrofonu için Ayarlar bölümüne Google Gemini (ücretsiz) ya da Cloud Speech-to-Text anahtarı ekle.${ANDROID ? ' Kutuya dokunup klavyedeki mikrofonla da konuşarak yazabilirsin.' : ' Windows’ta kutuya tıklayıp Windows + H tuşlarıyla da konuşarak yazabilirsin.'}`;
 
 function micButton(input, onText) {
   const label = () => [h('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), '🎤'];

@@ -263,4 +263,4 @@ class NetGuard {
   }
 }
 
-module.exports = { NetGuard, NetError, isPrivateIp, parseUrl, approvableOrigin, BUILTIN_HOSTS, MAX_RESPONSE };
+module.exports = { NetGuard, NetError, isPrivateIp, parseUrl, approvableOrigin, BUILTIN_HOSTS, AUTH, MAX_RESPONSE };

@@ -15,7 +15,9 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.mjs\"",
     "test:arayuz": "node test/arayuz.mjs",
-    "derle": "node build/derle.mjs"
+    "test:telefon": "node test/telefon.mjs",
+    "derle": "node build/derle.mjs",
+    "derle:apk": "node android/derle.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",

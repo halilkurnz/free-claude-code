@@ -1,6 +1,6 @@
 // Ayarlar: anahtarlar (yalnızca yazılır, geri okunmaz), sağlayıcı, kaynaklar, marka, güvenlik.
 import { h, clear, field, select, toggle, toast, fill, colorPicker, group } from '../dom.js';
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 import { state, save } from '../store.js';
 import { PROVIDERS, listModels, generate, modelFor } from '../ai/providers.js';
 import { SOURCES, COUNTRIES } from '../sources/index.js';
@@ -21,7 +21,7 @@ const GROUPS = [
     ['anthropic', 'Anthropic (Claude)', PROVIDERS.anthropic.keyUrl, 'Claude aboneliğinden ayrıdır.', 'Ücretli'],
     ['openai', 'OpenAI', PROVIDERS.openai.keyUrl, 'Yalnız senaryo için.', 'Ücretli'],
   ]],
-  ['Seslendirme', 'Windows’un kendi sesleri', [
+  ['Seslendirme', ANDROID ? 'Telefonun kendi sesleri' : 'Windows’un kendi sesleri', [
     ['elevenlabs', 'ElevenLabs', 'https://elevenlabs.io/app/developers/api-keys', 'Ayda 10.000 kredi; ücretsiz plan ticari kullanıma izin vermez.', 'Ücretsiz hak'],
     ['googletts', 'Google Cloud Text-to-Speech', 'https://console.cloud.google.com/apis/library/texttospeech.googleapis.com', 'Aylık hakkı geniştir; faturalandırmanın açık olmasını ister.', 'Ücretsiz hak'],
     ['azure', 'Microsoft Azure Speech', 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', 'Ücretsiz planı ayda 500.000 karakter. Bölgeyi Stüdyo → Ses’te seç.', 'Ücretsiz hak'],
@@ -176,7 +176,7 @@ export function settingsView(app) {
     fill(securityBox,
       h('h2', {}, 'Güvenlik'),
       status.passwordless ? [
-        h('p', { class: 'hint' }, 'Açılışta parola sorulmuyor. Verilerin yine şifreli; yalnız bu Windows hesabında açılır. Bilgisayarı başkası da aynı hesapla kullanıyorsa parola belirle.'),
+        h('p', { class: 'hint' }, ANDROID ? 'Açılışta parola sorulmuyor. Verilerin yine şifreli; yalnız bu telefonda açılır. Telefonunu başkası da kullanıyorsa parola belirle.' : 'Açılışta parola sorulmuyor. Verilerin yine şifreli; yalnız bu Windows hesabında açılır. Bilgisayarı başkası da aynı hesapla kullanıyorsa parola belirle.'),
         h('details', {}, h('summary', {}, 'Açılışa parola koy'), h('form', { class: 'searchbar', onSubmit: (e) => {
           e.preventDefault();
           run(async () => { await call('vault.setPassword', { password: newPw.value }); await changed('Parola belirlendi. Program artık açılışta sorar.'); });
@@ -226,7 +226,7 @@ export function settingsView(app) {
     const change = (name) => () => run(async () => { await call(name); await paintFolder(); });
     fill(folderBox, h('h2', {}, 'Kayıt klasörü'),
       h('p', { class: 'path' }, now.dir),
-      h('p', { class: 'hint' }, 'Her video burada kendi klasörüyle oluşur: video, altyazılar ve paylaşım metni bir arada. Klasörü değiştirince eski videoların yerinde kalır.'),
+      h('p', { class: 'hint' }, `Her video burada kendi klasörüyle oluşur: video, altyazılar ve paylaşım metni bir arada.${ANDROID ? ' Telefonun “Dosyalar” uygulamasından da görebilirsin.' : ' Klasörü değiştirince eski videoların yerinde kalır.'}`),
       h('div', { class: 'row wrap' },
         android ? null : h('button', { type: 'button', class: 'primary', onClick: change('output.choose') }, 'Başka klasör seç'),
         h('button', { type: 'button', onClick: () => run(() => call('file.reveal', { path: now.dir })) }, 'Klasörü aç'),
@@ -308,7 +308,7 @@ export function settingsView(app) {
     fill(agentsBox,
       h('section', { class: 'panel' }, h('h2', {}, 'Kendiliğinden açık olanlar'),
         h('p', { class: 'hint' }, 'Bunlar ücretsiz ve anahtarsızdır; bir şey yapmana gerek yok.'),
-        h('div', { class: 'choices small' }, [['Windows sesleri', 'Seslendirir'], ['Openverse', 'Görsel ve müzik bulur'], ['Wikimedia Commons', 'Görsel, video ve müzik bulur'], ['NASA', 'Uzay görseli ve videosu bulur'], ['Art Institute of Chicago', 'Sanat eseri bulur'], ['Trend Avcı müzik', 'Fon müziği çalar']]
+        h('div', { class: 'choices small' }, [[ANDROID ? 'Telefonun sesleri' : 'Windows sesleri', 'Seslendirir'], ['Openverse', 'Görsel ve müzik bulur'], ['Wikimedia Commons', 'Görsel, video ve müzik bulur'], ['NASA', 'Uzay görseli ve videosu bulur'], ['Art Institute of Chicago', 'Sanat eseri bulur'], ['Trend Avcı müzik', 'Fon müziği çalar']]
           .map(([n, t]) => h('div', { class: 'choice' }, h('b', {}, n), h('span', {}, t))))),
       h('section', { class: 'panel' }, h('h2', {}, 'Eklediğin ajanlar'),
         list.length ? list.map((a) => h('div', { class: 'item-row rows' },

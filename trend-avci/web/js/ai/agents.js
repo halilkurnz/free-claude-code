@@ -1,6 +1,7 @@
 // Kullanıcının dışarıdan eklediği ajanlar. "OpenAI uyumlu" arayüz konuşan her servis veya
 // bilgisayardaki program eklenebilir: senaryo, seslendirme ya da resim üretimi.
 // Adres, kullanıcı onaylamadan kullanılamaz; anahtar yalnızca o adrese gönderilir (native katman ekler).
+import { ANDROID } from '../native.js';
 import { postJson, request, getBytes, base64ToBytes } from '../net.js';
 import { state } from '../store.js';
 
@@ -13,7 +14,7 @@ export const AGENT_PRESETS = [
   { name: 'Kendi ses sunucum', task: 'voice', url: 'http://127.0.0.1:8880/v1', model: 'tts-1', voice: 'alloy', help: 'Bilgisayarında çalışan, OpenAI uyumlu bir seslendirme programı için.' },
   { name: 'Kendi resim sunucum', task: 'image', url: 'http://127.0.0.1:8080/v1', model: '', voice: '', help: 'Bilgisayarında çalışan, OpenAI uyumlu bir resim programı için.' },
   { name: 'Başka bir servis', task: 'text', url: 'https://', model: '', voice: '', help: 'Servisin “OpenAI uyumlu” adresini, model adını ve anahtarını yaz.' },
-];
+].filter((p) => !ANDROID || !p.url.startsWith('http:')); // telefonun içinde böyle bir program çalışmaz
 
 export const agentId = (choice) => String(choice || '').replace(/^agent:/, '');
 export const secretName = (id) => `agent-${id}`;

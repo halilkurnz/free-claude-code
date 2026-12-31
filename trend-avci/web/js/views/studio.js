@@ -1,6 +1,6 @@
 // Stüdyo: konu -> senaryo -> görünüm ve ses -> ses/altyazı eşleme -> video.
 import { h, clear, field, select, toast, clock, fill } from '../dom.js';
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 import { state, save } from '../store.js';
 import { jobs } from '../jobs.js';
 import { makeScript } from '../ai/make.js';
@@ -376,7 +376,7 @@ export function studioView(app) {
   }, label)));
   const settingsNote = h('p', { class: 'hint' });
   const resultOrProduce = h('section', { class: 'panel' }, h('h2', {}, '5. Üret'), settingsNote,
-    h('p', { class: 'hint' }, 'Video bilgisayarında oluşturulur; birkaç dakika sürebilir. Bu sırada diğer ekranları kullanabilirsin.'), produceButton);
+    h('p', { class: 'hint' }, ANDROID ? 'Video telefonunda oluşturulur; telefonun hızına göre birkaç dakika ya da daha uzun sürebilir. Bitene kadar uygulamayı açık tut, başka uygulamaya geçme.' : 'Video bilgisayarında oluşturulur; birkaç dakika sürebilir. Bu sırada diğer ekranları kullanabilirsin.'), produceButton);
 
   // Her adım kendi sayfasında: ekranda yalnız o an gerekenler görünür.
   const STEPS = [['Konu', [topicForm]], ['Senaryo', [scriptBox]], ['Görünüm ve ses', [look.element]], ['Altyazı eşleme', [sync.element]], ['Üret', [resultOrProduce, resultBox]]];

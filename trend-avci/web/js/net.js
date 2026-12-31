@@ -45,7 +45,9 @@ export function bytesToBase64(bytes) {
 }
 
 export async function getBytes(url, options = {}) {
-  const r = await request(url, { ...options, as: 'base64' });
+  const r = await request(url, { ...options, as: 'base64', direct: true });
+  // Telefonda büyük dosyalar metne çevrilmeden, tek kullanımlık yerel adresten okunur.
+  if (r.bodyUrl) return { bytes: new Uint8Array(await (await fetch(r.bodyUrl)).arrayBuffer()), type: r.headers['content-type'] };
   return { bytes: base64ToBytes(r.body), type: r.headers['content-type'] };
 }
 

@@ -1,5 +1,5 @@
 // Seslendirme: cihaz sesleri, yapay zekâ sesleri (Gemini, ElevenLabs, Google Cloud), kendi sesinin kopyası, kendi kaydın veya sessiz (yalnız altyazı).
-import { call } from '../native.js';
+import { call, ANDROID } from '../native.js';
 import { base64ToBytes } from '../net.js';
 import { countWords, languageInfo } from '../ai/script.js';
 import { speechSpans, resample } from './pcm.js';
@@ -271,7 +271,7 @@ export async function narrate(scenes, v, { recordings = [], signal, onProgress =
   }
   const available = voicesFor(await deviceVoices(), v.language);
   if (!available.length) {
-    throw new Error('Cihazda bu dil için yüklü ses yok. Sistem ayarlarından (Saat ve dil > Konuşma / Metin okuma) ses ekle ya da Gemini sesini seç.');
+    throw new Error(ANDROID ? 'Telefonda bu dil için yüklü ses yok. Telefon ayarlarında “Metin okuma” bölümünden dili indir ya da Gemini sesini seç.' : 'Cihazda bu dil için yüklü ses yok. Sistem ayarlarından (Saat ve dil > Konuşma / Metin okuma) ses ekle ya da Gemini sesini seç.');
   }
   const voice = available.find((x) => x.id === v.voice) || available[0];
   for (let i = 0; i < scenes.length; i += 1) {
